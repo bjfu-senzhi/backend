@@ -53,6 +53,7 @@
 
 ## 3. 前后端分离与 Apifox 接口契约
 
+- Apifox 项目：`森知平台API`（项目 ID：`9108143`，默认主分支：`main`，本地默认配置见 `.apifox/settings.json`；严禁将个人 API 访问令牌写入仓库）。
 - `/api/**` 仅对外提供 JSON 接口，**所有路由、入参、出参及状态枚举须与团队 Apifox 文档保持一致**；修改接口前须同步更新 Apifox（及导出契约）。
 - 统一响应结构（如 `{ code, message, data }`）、统一服务端分页结构与统一批量删除回执（返回 `successCount`、`failCount` 及失败明细原因）。
 - 鉴权采用 **`HttpSession` + Spring MVC `HandlerInterceptor`**：未登录返回 `401`，无权限返回 `403`；登出须销毁 Session。
