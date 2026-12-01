@@ -15,21 +15,58 @@
   - 使用 MySQL 8.0，**所有脚本与配置的数据库密码统一设为 `123456`**。
   - 公共数据库脚本统一存放在 `sql/`，接口契约与协作文档存放在 `docs/`。
 
-## 2. 前后端分离与 Apifox 接口契约
+## 2. 目录结构、模块分工与隔离规范
+
+修改任意目录或业务模块前，请先阅读仓库总览 [README.md](README.md) 及对应子目录的 `README.md`，确认表归属与职责边界。
+
+### 公共与基座目录索引
+
+- 仓库总览：[README.md](README.md)
+- 数据库脚本：[sql/README.md](sql/README.md) | 分模块种子数据：[sql/data/README.md](sql/data/README.md)
+- 接口契约与验收清单：[docs/README.md](docs/README.md)
+- 公共基础包（M1）：[common/README.md](src/main/java/edu/bjfu/senzhi/backend/common/README.md)
+- 全局配置与拦截器（M1）：[config/README.md](src/main/java/edu/bjfu/senzhi/backend/config/README.md)
+- Spring / MyBatis 配置（M1）：[resources/spring/README.md](src/main/resources/spring/README.md)
+- MyBatis XML 总目录：[resources/mapper/README.md](src/main/resources/mapper/README.md)
+- 业务模块总规范：[module/README.md](src/main/java/edu/bjfu/senzhi/backend/module/README.md)
+- 传统 Java Web 考核模块（M9）：[classic/README.md](src/main/java/edu/bjfu/senzhi/backend/classic/README.md) | JSP 页面：[webapp/classic/README.md](src/main/webapp/classic/README.md)
+
+### 9 人业务模块索引
+
+| 模块 | 推荐分支 | 业务包说明（Java 模块 README） | Mapper XML 目录 | 独享写入表 |
+| :--- | :--- | :--- | :--- | :--- |
+| **M1** | `feature-auth-core` | [auth](src/main/java/edu/bjfu/senzhi/backend/module/auth/README.md)、[file](src/main/java/edu/bjfu/senzhi/backend/module/file/README.md) | [auth](src/main/resources/mapper/auth/README.md)、[file](src/main/resources/mapper/file/README.md) | `sys_user`, `sys_role`, `sys_user_role`, `sys_file`, `sys_file_relation` |
+| **M2** | `feature-species` | [species](src/main/java/edu/bjfu/senzhi/backend/module/species/README.md) | [species](src/main/resources/mapper/species/README.md) | `bio_taxon`, `bio_species`, `bio_species_favorite`, `bio_species_revision` |
+| **M3** | `feature-kg-qa` | [knowledge](src/main/java/edu/bjfu/senzhi/backend/module/knowledge/README.md)、[qa](src/main/java/edu/bjfu/senzhi/backend/module/qa/README.md) | [knowledge](src/main/resources/mapper/knowledge/README.md)、[qa](src/main/resources/mapper/qa/README.md) | `kg_entity`, `kg_relation`, `qa_chat_session`, `qa_chat_message`, `qa_answer_reference` |
+| **M4** | `feature-identify-sample` | [identify](src/main/java/edu/bjfu/senzhi/backend/module/identify/README.md)、[sample](src/main/java/edu/bjfu/senzhi/backend/module/sample/README.md) | [identify](src/main/resources/mapper/identify/README.md)、[sample](src/main/resources/mapper/sample/README.md) | `ai_identify_task`, `ai_identify_result`, `bio_species_sample` |
+| **M5** | `feature-community-notify` | [community](src/main/java/edu/bjfu/senzhi/backend/module/community/README.md)、[notification](src/main/java/edu/bjfu/senzhi/backend/module/notification/README.md) | [community](src/main/resources/mapper/community/README.md)、[notification](src/main/resources/mapper/notification/README.md) | `cms_post`, `cms_comment`, `cms_post_like`, `cms_report`, `cms_content_review`, `sys_notification` |
+| **M6** | `feature-expert` | [expert](src/main/java/edu/bjfu/senzhi/backend/module/expert/README.md) | [expert](src/main/resources/mapper/expert/README.md) | `exp_profile`, `exp_question`, `exp_reply`, `biz_verification` |
+| **M7** | `feature-org-area-plan` | [org](src/main/java/edu/bjfu/senzhi/backend/module/org/README.md)、[workarea](src/main/java/edu/bjfu/senzhi/backend/module/workarea/README.md)、[taskplan](src/main/java/edu/bjfu/senzhi/backend/module/taskplan/README.md) | [org](src/main/resources/mapper/org/README.md)、[workarea](src/main/resources/mapper/workarea/README.md)、[taskplan](src/main/resources/mapper/taskplan/README.md) | `org_organization`, `org_member`, `field_project`, `field_work_area`, `field_task`, `field_survey_site` |
+| **M8** | `feature-field-exec` | [fieldexec](src/main/java/edu/bjfu/senzhi/backend/module/fieldexec/README.md)、[export](src/main/java/edu/bjfu/senzhi/backend/module/export/README.md) | [fieldexec](src/main/resources/mapper/fieldexec/README.md)、[export](src/main/resources/mapper/export/README.md) | `field_observation`, `field_gps_check_log`, `field_drone_sortie`, `field_task_acceptance` |
+| **M9** | `feature-overview-classic` | [overview](src/main/java/edu/bjfu/senzhi/backend/module/overview/README.md)、[audit](src/main/java/edu/bjfu/senzhi/backend/module/audit/README.md)、[classic](src/main/java/edu/bjfu/senzhi/backend/classic/README.md) | [overview](src/main/resources/mapper/overview/README.md)、[audit](src/main/resources/mapper/audit/README.md) | `sys_operation_log`, `sys_biz_history`, `sys_api_config` |
+
+### 模块隔离红线
+
+- 业务子包统一按 `controller/`、`service/`、`mapper/`、`entity/`、`dto/`、`vo/` 分层。
+- **禁止跨模块直接注入对方的 Mapper**；跨模块调用须通过公共 Service 接口（如 `UserQueryService`、`FileService`、`NotificationService`、`SpeciesReadService`、`SampleWriteService`、`ExpertQuestionCreateService`）或 `@AuditLog` 注解。
+- 仅修改本模块包、`src/main/resources/mapper/<模块>/` 与 `sql/data/` 下对应种子脚本；改动 `pom.xml`、`common/`、`config/`、`resources/spring/`、`sql/01_schema.sql` 等公共基座前须先与 M1（组长）对齐。
+
+## 3. 前后端分离与 Apifox 接口契约
 
 - `/api/**` 仅对外提供 JSON 接口，**所有路由、入参、出参及状态枚举须与团队 Apifox 文档保持一致**；修改接口前须同步更新 Apifox（及导出契约）。
 - 统一响应结构（如 `{ code, message, data }`）、统一服务端分页结构与统一批量删除回执（返回 `successCount`、`failCount` 及失败明细原因）。
 - 鉴权采用 **`HttpSession` + Spring MVC `HandlerInterceptor`**：未登录返回 `401`，无权限返回 `403`；登出须销毁 Session。
 - 严格落实 **6 类角色权限**（游客、注册用户、专家、作业人员、单位管理者、系统/超级管理员）与**单位间数据隔离**；禁止删除、停用或降权最后一个有效超级管理员。
 
-## 3. 业务与安全规范
+## 4. 业务与安全规范
 
 - **删除策略**：涉及物种、分类、任务、样本、单位、用户等有历史关联的数据，**禁止物理级联删除**；必须逻辑删除或拒绝并返回原因。
+- **统计口径**：物种数、样本数、观察数与作业区数按有效 ID 严格去重计数，一份媒体附件只对应一条样本记录，逻辑删除数据默认不计入有效统计。
 - **智能能力封装**：识图、知音、知道问答均由 Java 服务层统一封装（支持 OpenAI 兼容 HTTP 接口 + 可复现的本地规则/模拟兜底）。模拟接口**必须返回模拟标识**，禁止伪造不存在的参考文献。
 - **安全红线**：密码严禁明文存储；外部 API Key 与数据库口令严禁返回前端或输出到日志；文件上传须校验扩展名/大小并做安全重命名。
 - **地理坐标**：统一采用 **WGS84 十进制度（保留 6 位小数）**。
 
-## 4. Git 分支与协作规范
+## 5. Git 分支与协作规范
 
 - **禁止在 `main` 分支直接修改开发**（仅仓库初始化由维护者提交基座）。
 - 开发新功能前先同步最新 `main`，切出个人/模块分支：`feature-{个人或模块标识}`（建议与 `frontend` 同模块分支名保持一致）。
