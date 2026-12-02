@@ -52,3 +52,7 @@ uploads/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+### Apifox CLI Local Cache ###
+.apifox/*
+!.apifox/settings.json
