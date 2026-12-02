@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xmlns:aop="http://www.springframework.org/schema/aop"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           https://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/context
+           https://www.springframework.org/schema/context/spring-context.xsd
+           http://www.springframework.org/schema/mvc
+           https://www.springframework.org/schema/mvc/spring-mvc.xsd
+           http://www.springframework.org/schema/aop
+           https://www.springframework.org/schema/aop/spring-aop.xsd">
+
+    <!-- 1. 子容器只扫描 Web 层组件（与 applicationContext.xml 严格互斥，防事务失效） -->
+    <context:component-scan base-package="edu.bjfu.senzhi.backend" use-default-filters="false">
+        <context:include-filter type="annotation" expression="org.springframework.stereotype.Controller"/>
+        <context:include-filter type="annotation" expression="org.springframework.web.bind.annotation.RestController"/>
+        <context:include-filter type="annotation" expression="org.springframework.web.bind.annotation.ControllerAdvice"/>
+        <context:include-filter type="annotation" expression="org.springframework.web.bind.annotation.RestControllerAdvice"/>
+    </context:component-scan>
+
+    <!-- 2. 开启注解驱动、参数校验（javax.validation）与统一 JSON/UTF-8 消息转换 -->
+    <mvc:annotation-driven>
+        <mvc:message-converters register-defaults="true">
+            <bean class="org.springframework.http.converter.StringHttpMessageConverter">
+                <constructor-arg value="UTF-8"/>
+            </bean>
+            <bean class="org.springframework.http.converter.json.MappingJackson2HttpMessageConverter">
+                <property name="objectMapper" ref="jacksonObjectMapper"/>
+            </bean>
+        </mvc:message-converters>
+    </mvc:annotation-driven>
+
+    <!-- 3. 统一 Jackson 配置：支持 LocalDateTime、禁用时间戳数组、忽略未知字段 -->
+    <bean id="jacksonObjectMapper"
+          class="org.springframework.http.converter.json.Jackson2ObjectMapperFactoryBean">
+        <property name="failOnUnknownProperties" value="false"/>
+        <property name="simpleDateFormat" value="yyyy-MM-dd HH:mm:ss"/>
+        <property name="featuresToDisable">
+            <array>
+                <value type="com.fasterxml.jackson.databind.SerializationFeature">WRITE_DATES_AS_TIMESTAMPS</value>
+            </array>
+        </property>
+    </bean>
+
+    <!-- 4. 放行静态资源（配合 DispatcherServlet 映射 /，不影响 JSP 与 /classic/** 原生 Servlet） -->
+    <mvc:default-servlet-handler/>
+
+    <!-- 5. Servlet 3.0+ 原生文件上传解析器（Bean id 必须严格为 multipartResolver） -->
+    <bean id="multipartResolver"
+          class="org.springframework.web.multipart.support.StandardServletMultipartResolver"/>
+
+    <!-- 6. 子容器同步开启 AOP 代理：确保 M9 的 @AuditLog 切面打在 Controller 上也能生效 -->
+    <aop:aspectj-autoproxy proxy-target-class="true"/>
+
+    <!-- 7. 权限拦截器挂载点（阶段 2 写完 AuthInterceptor 后取消注释即可生效） -->
+    <!--
+    <mvc:interceptors>
+        <mvc:interceptor>
+            <mvc:mapping path="/api/**"/>
+            <bean class="edu.bjfu.senzhi.backend.config.AuthInterceptor"/>
+        </mvc:interceptor>
+    </mvc:interceptors>
+    -->
+
+</beans>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds">
+
+    <!-- 1. 日志输出目录：在 Tomcat 中落到 Tomcat 的 logs/，跑单元测试时落到项目 logs/（已忽略） -->
+    <property name="LOG_DIR" value="${catalina.base:-.}/logs/senzhi"/>
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{40} - %msg%n"/>
+
+    <!-- 2. 控制台输出（IDEA / Tomcat 控制台查看） -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- 3. 按天滚动文件输出（自动保留 14 天，防止日志文件无限增大） -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/senzhi-backend.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/senzhi-backend.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>14</maxHistory>
+            <totalSizeCap>200MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- 4. 分包日志级别控制 -->
+    <!-- 本项目业务代码与 MyBatis Mapper：开发期设为 DEBUG 可直接看到执行的 SQL -->
+    <logger name="edu.bjfu.senzhi.backend" level="DEBUG"/>
+
+    <!-- 降低第三方框架噪音 -->
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="com.zaxxer.hikari" level="INFO"/>
+    <logger name="org.mybatis" level="INFO"/>
+    <logger name="org.hibernate.validator" level="WARN"/>
+
+    <!-- 5. 根日志级别 -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>
