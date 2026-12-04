@@ -6,7 +6,7 @@
 ## 规划内容
 
 - 统一响应封装 `Result`
-- 统一服务端分页结构 `PageResult`
+- 统一服务端分页结构 `PageQuery`
 - 统一批量删除回执 `BatchDeleteResult`（含 `successCount`、`failCount` 及失败明细原因）
 - 统一业务异常 `BizException`
 - 6 类角色枚举（游客、注册用户、专家、作业人员、单位管理者、系统/超级管理员）与公共状态枚举、坐标校验等基础工具类
