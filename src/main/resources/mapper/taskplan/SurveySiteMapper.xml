@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.taskplan.mapper.SurveySiteMapper">
+
+    <resultMap id="SiteResultMap" type="edu.bjfu.senzhi.backend.module.taskplan.entity.SurveySite">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="seq_no" property="seqNo"/>
+        <result column="name" property="name"/>
+        <result column="site_type" property="siteType"/>
+        <result column="lng" property="lng"/>
+        <result column="lat" property="lat"/>
+        <result column="line_json" property="lineJson"/>
+        <result column="required_flag" property="requiredFlag"/>
+        <result column="radius_m" property="radiusM"/>
+        <result column="min_photo_count" property="minPhotoCount"/>
+        <result column="habitat" property="habitat"/>
+        <result column="description" property="description"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <select id="selectById" resultMap="SiteResultMap">
+        SELECT id, task_id, seq_no, name, site_type, lng, lat, line_json,
+               required_flag, radius_m, min_photo_count, habitat, description,
+               is_deleted, created_at, updated_at
+        FROM field_survey_site
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByTask" resultMap="SiteResultMap">
+        SELECT id, task_id, seq_no, name, site_type, lng, lat, line_json,
+               required_flag, radius_m, min_photo_count, habitat, description,
+               is_deleted, created_at, updated_at
+        FROM field_survey_site
+        WHERE task_id = #{taskId} AND is_deleted = 0
+        ORDER BY seq_no ASC, id ASC
+    </select>
+
+    <select id="selectVOsByTask" resultType="edu.bjfu.senzhi.backend.module.taskplan.vo.SurveySiteVO">
+        SELECT id, task_id, seq_no, name, site_type, lng, lat, line_json,
+               required_flag AS required, radius_m, min_photo_count, habitat, description
+        FROM field_survey_site
+        WHERE task_id = #{taskId} AND is_deleted = 0
+        ORDER BY seq_no ASC, id ASC
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.taskplan.entity.SurveySite"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO field_survey_site
+            (task_id, seq_no, name, site_type, lng, lat, line_json,
+             required_flag, radius_m, min_photo_count, habitat, description, is_deleted)
+        VALUES
+            (#{taskId}, #{seqNo}, #{name}, #{siteType}, #{lng}, #{lat}, #{lineJson},
+             #{requiredFlag}, #{radiusM}, #{minPhotoCount}, #{habitat}, #{description}, 0)
+    </insert>
+
+    <update id="markDeletedByTask">
+        UPDATE field_survey_site
+        SET is_deleted = 1
+        WHERE task_id = #{taskId} AND is_deleted = 0
+    </update>
+
+    <select id="countByTask" resultType="long">
+        SELECT COUNT(1) FROM field_survey_site
+        WHERE task_id = #{taskId} AND is_deleted = 0
+    </select>
+
+    <select id="countRequiredByTask" resultType="long">
+        SELECT COUNT(1) FROM field_survey_site
+        WHERE task_id = #{taskId} AND is_deleted = 0 AND required_flag = 1
+    </select>
+</mapper>
