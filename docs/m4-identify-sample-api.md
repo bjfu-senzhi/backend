@@ -1,0 +1,162 @@
+# M4 识图 / 知音 / 样本中心 接口契约（草案）
+
+> 归属模块：M4（分支 `feature-identify-sample`）
+> 维护人：M4；本文件为 Apifox 同步前的评审稿，字段变更须同步 Apifox 项目 `森知平台API`（ID 9108143）。
+> 统一前缀 `/api`，统一响应体 `{ code, message, data }`，`code=200` 表示成功；未登录由拦截器返回 `401`，无权限返回 `403`。
+
+## 1. 业务约定
+
+| 约定 | 说明 |
+| :--- | :--- |
+| 上传与识别分离 | 上传只产生 `sys_file`（M1）；“开始识别”只产生识别任务与候选结果，**不产生样本**。 |
+| 样本产生时机 | 只有“保存观察 / 转存样本”才写 `bio_species_sample`。 |
+| 一份媒体一条样本 | `UNIQUE(file_id)`；同一 `fileId` 重复保存直接返回既有样本 ID（幂等）。 |
+| 待鉴定 | 样本 `speciesId` 为空即待鉴定，列表可用 `pendingOnly=true` 单列。 |
+| 模拟标识 | 识别引擎默认 `MOCK`，返回 `mockFlag=1` 与 `engine=MOCK`，前端必须显著标注“模拟结果”。 |
+| 权限 | 普通用户仅能读写本人任务/样本；`SUPER_ADMIN`、`SYS_ADMIN` 可查看与删除全部。 |
+| 删除 | 全部为逻辑删除（`is_deleted=1`），拒绝物理级联删除。 |
+| 统计口径 | 只计 `is_deleted=0`；一份媒体按一条样本计数；按有效物种 ID 去重。 |
+
+## 2. 枚举
+
+- `identifyType`：`ANIMAL` 动物识别 / `PLANT` 植物识别 / `INDIVIDUAL` 个体比对 / `DRONE_COUNT` 无人机计数 / `AUDIO` 声音辨识
+- `status`：`PENDING` / `PROCESSING` / `SUCCESS` / `FAILED`
+- `engine`：`MOCK` 本地模拟 / `REMOTE` 外部接口
+- `sampleType`：`IMAGE` 图像 / `AUDIO` 音频
+- `sourceType`：`UPLOAD` 直接上传 / `IDENTIFY` 识别转存 / `OBSERVATION` 现场观察转存
+
+## 3. 识别任务
+
+### 3.1 创建识别任务
+
+`POST /api/identify/tasks`
+
+```json
+{
+  "fileId": 101,
+  "identifyType": "PLANT",
+  "targetCount": null,
+  "simulateFail": false
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| fileId | Long | 是 | 已上传文件 ID（M1 文件服务返回） |
+| identifyType | String | 是 | 见枚举；`AUDIO` 用于知音 |
+| targetCount | Integer | 否 | 仅 `DRONE_COUNT` 有效，1-100；其余类型传值将被拒绝 |
+| simulateFail | Boolean | 否 | 演示用失败注入，仅 MOCK 引擎生效 |
+
+响应 `data` 为新任务 ID（Long）。默认同步执行，返回时任务已完成；若开启 `identify.async.enabled=true`，返回时为 `PENDING`，前端按 1s 轮询详情。
+
+### 3.2 任务详情
+
+`GET /api/identify/tasks/{id}`
+
+```json
+{
+  "id": 1001,
+  "userId": 1,
+  "fileId": 101,
+  "identifyType": "PLANT",
+  "identifyTypeName": "植物识别",
+  "status": "SUCCESS",
+  "statusName": "识别成功",
+  "engine": "MOCK",
+  "engineName": "本地模拟",
+  "mockFlag": true,
+  "targetCount": null,
+  "retryOfTaskId": null,
+  "errorMsg": null,
+  "startedAt": "2026-12-01 09:15:01",
+  "finishedAt": "2026-12-01 09:15:03",
+  "createdAt": "2026-12-01 09:15:01",
+  "results": [
+    {
+      "id": 2001,
+      "rankNo": 1,
+      "speciesId": null,
+      "speciesName": "银杏",
+      "latinName": "Ginkgo biloba",
+      "score": 98.20,
+      "bboxJson": null,
+      "individualCode": null
+    }
+  ]
+}
+```
+
+说明：`results` 按 `rankNo` 升序，一行一个候选；无人机计数时每行对应一个目标框（`bboxJson`，归一化坐标 0-1）。`speciesId` 目前为 `null`（M2 物种表未就绪），仅返回名称快照。
+
+### 3.3 识别历史分页
+
+`GET /api/identify/tasks?identifyType=PLANT&status=SUCCESS&page=1&size=20&mineOnly=false`
+
+返回统一分页结构 `{ records, total, page, pageSize, totalPages }`；普通用户强制只返回本人任务。
+
+### 3.4 失败重试
+
+`POST /api/identify/tasks/{id}/retry`
+
+仅 `FAILED` 任务可重试；新建任务并以 `retryOfTaskId` 关联原任务，原任务与原结果保留不覆盖。返回新任务详情。
+
+## 4. 样本中心
+
+### 4.1 保存样本
+
+`POST /api/samples`
+
+```json
+{
+  "fileId": 101,
+  "speciesId": null,
+  "sampleType": "IMAGE",
+  "sourceType": "IDENTIFY",
+  "identifyTaskId": 1001,
+  "observationId": null,
+  "observerId": 1,
+  "collectedAt": "2026-12-01 09:16:00",
+  "remark": "植物识别结果转存"
+}
+```
+
+`sourceType=IDENTIFY` 必须带 `identifyTaskId`；`sourceType=OBSERVATION` 必须带 `observationId`；缺省 `UPLOAD`。返回样本 ID（已存在则返回既有 ID）。
+
+### 4.2 样本列表
+
+`GET /api/samples?sampleType=AUDIO&speciesId=&pendingOnly=true&keyword=&page=1&size=20`
+
+支持 `sampleType`、`sourceType`、`speciesId`、`pendingOnly`、`observerId`、`keyword`（备注模糊）筛选；普通用户只看本人。
+
+### 4.3 样本详情 / 删除 / 批量删除
+
+- `GET /api/samples/{id}`
+- `DELETE /api/samples/{id}`：逻辑删除
+- `POST /api/samples/batch-delete`：`{ "ids": [3001, 3002], "reason": "重复样本" }`
+  回执 `{ successCount, failCount, failures: [{ id, name, reason }] }`，单次最多 100 条。
+
+### 4.4 样本统计
+
+`GET /api/samples/stats?speciesIds=1,2,3`（`speciesIds` 可省略）
+
+```json
+{
+  "totalCount": 3,
+  "imageCount": 1,
+  "audioCount": 2,
+  "pendingCount": 3,
+  "speciesStats": [
+    { "speciesId": null, "speciesName": null, "imageCount": 1, "audioCount": 2, "totalCount": 3 },
+    { "speciesId": 1, "imageCount": 0, "audioCount": 0, "totalCount": 0 }
+  ]
+}
+```
+
+传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。
+
+## 5. 待对齐事项
+
+1. `speciesId` 回填：待 M2 `SpeciesReadService` 提供按学名/中文名查询后补齐，届时识别结果与样本的 `speciesId` 才有真实值。
+2. 文件校验：M4 只接收 `fileId`，上传合法性（扩展名/大小/魔数/安全重命名）由 M1 `FileService` 负责。
+3. 复核流转：`biz_verification` 归 M6；“请专家复核”入口由 M6 提供，M4 只保留按钮位。
+4. 异步开关：默认同步；压测或真实远程模型接入时再打开 `identify.async.enabled`。

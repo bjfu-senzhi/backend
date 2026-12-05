@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.identify.mapper.IdentifyTaskMapper">
+
+    <sql id="Base_Column_List">
+        id, user_id, file_id, identify_type, status, engine, mock_flag, target_count,
+        retry_of_task_id, started_at, finished_at, error_msg, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.identify.entity.IdentifyTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_identify_task
+            (user_id, file_id, identify_type, status, engine, mock_flag, target_count, retry_of_task_id)
+        VALUES
+            (#{userId}, #{fileId}, #{identifyType}, #{status}, #{engine}, #{mockFlag}, #{targetCount}, #{retryOfTaskId})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.identify.entity.IdentifyTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ai_identify_task
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            t.is_deleted = 0
+            <if test="!admin or q.mineOnly != null and q.mineOnly">
+                AND t.user_id = #{userId}
+            </if>
+            <if test="q.identifyType != null and q.identifyType != ''">
+                AND t.identify_type = #{q.identifyType}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND t.status = #{q.status}
+            </if>
+            <if test="q.fileId != null">
+                AND t.file_id = #{q.fileId}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.identify.entity.IdentifyTask">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ai_identify_task t
+        <include refid="Page_Where"/>
+        ORDER BY t.created_at DESC, t.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM ai_identify_task t
+        <include refid="Page_Where"/>
+    </select>
+
+    <update id="markProcessing">
+        UPDATE ai_identify_task
+        SET status = 'PROCESSING',
+            started_at = #{startedAt},
+            updated_at = NOW()
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <update id="markFinished">
+        UPDATE ai_identify_task
+        <set>
+            status = #{status},
+            finished_at = #{finishedAt},
+            error_msg = #{errorMsg},
+            <if test="mockFlag != null">mock_flag = #{mockFlag},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="markDeleted">
+        UPDATE ai_identify_task
+        SET is_deleted = 1, updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+</mapper>

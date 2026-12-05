@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.sample.mapper.SpeciesSampleMapper">
+
+    <sql id="Base_Column_List">
+        id, species_id, file_id, sample_type, source_type, identify_task_id, observation_id,
+        observer_id, collected_at, remark, created_by, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.sample.entity.SpeciesSample"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO bio_species_sample
+            (species_id, file_id, sample_type, source_type, identify_task_id, observation_id,
+             observer_id, collected_at, remark, created_by)
+        VALUES
+            (#{speciesId}, #{fileId}, #{sampleType}, #{sourceType}, #{identifyTaskId}, #{observationId},
+             #{observerId}, #{collectedAt}, #{remark}, #{createdBy})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.sample.entity.SpeciesSample">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_species_sample
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByFileId" resultType="edu.bjfu.senzhi.backend.module.sample.entity.SpeciesSample">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_species_sample
+        WHERE file_id = #{fileId} AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            s.is_deleted = 0
+            <if test="!admin">
+                AND s.created_by = #{userId}
+            </if>
+            <if test="q.sampleType != null and q.sampleType != ''">
+                AND s.sample_type = #{q.sampleType}
+            </if>
+            <if test="q.sourceType != null and q.sourceType != ''">
+                AND s.source_type = #{q.sourceType}
+            </if>
+            <if test="q.speciesId != null">
+                AND s.species_id = #{q.speciesId}
+            </if>
+            <if test="q.pendingOnly != null and q.pendingOnly">
+                AND s.species_id IS NULL
+            </if>
+            <if test="q.observerId != null">
+                AND s.observer_id = #{q.observerId}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND s.remark LIKE CONCAT('%', #{q.keyword}, '%')
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.sample.entity.SpeciesSample">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_species_sample s
+        <include refid="Page_Where"/>
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM bio_species_sample s
+        <include refid="Page_Where"/>
+    </select>
+
+    <update id="markDeleted">
+        UPDATE bio_species_sample
+        SET is_deleted = 1, updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(1) FROM bio_species_sample WHERE is_deleted = 0
+    </select>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(1) FROM bio_species_sample WHERE is_deleted = 0 AND species_id IS NULL
+    </select>
+
+    <select id="countByType" resultType="long">
+        SELECT COUNT(1) FROM bio_species_sample
+        WHERE is_deleted = 0 AND sample_type = #{sampleType}
+    </select>
+
+    <select id="countGroupBySpeciesAndType" resultType="java.util.LinkedHashMap">
+        SELECT species_id AS speciesId, sample_type AS sampleType, COUNT(1) AS cnt
+        FROM bio_species_sample
+        WHERE is_deleted = 0
+        GROUP BY species_id, sample_type
+        ORDER BY species_id IS NULL DESC, species_id ASC
+    </select>
+
+</mapper>

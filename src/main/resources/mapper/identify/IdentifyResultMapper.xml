@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.identify.mapper.IdentifyResultMapper">
+
+    <sql id="Base_Column_List">
+        id, task_id, rank_no, species_id, species_name, latin_name, score,
+        bbox_json, individual_code, extra_json, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="batchInsert">
+        INSERT INTO ai_identify_result
+            (task_id, rank_no, species_id, species_name, latin_name, score, bbox_json, individual_code, extra_json)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.rankNo}, #{item.speciesId}, #{item.speciesName}, #{item.latinName},
+             #{item.score}, #{item.bboxJson}, #{item.individualCode}, #{item.extraJson})
+        </foreach>
+    </insert>
+
+    <select id="selectByTaskId" resultType="edu.bjfu.senzhi.backend.module.identify.entity.IdentifyResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ai_identify_result
+        WHERE task_id = #{taskId} AND is_deleted = 0
+        ORDER BY rank_no ASC, id ASC
+    </select>
+
+    <select id="selectByTaskIds" resultType="edu.bjfu.senzhi.backend.module.identify.entity.IdentifyResult">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ai_identify_result
+        WHERE is_deleted = 0
+          AND task_id IN
+        <foreach collection="taskIds" item="taskId" open="(" separator="," close=")">
+            #{taskId}
+        </foreach>
+        ORDER BY task_id ASC, rank_no ASC, id ASC
+    </select>
+
+    <update id="markDeletedByTaskId">
+        UPDATE ai_identify_result
+        SET is_deleted = 1, updated_at = NOW()
+        WHERE task_id = #{taskId} AND is_deleted = 0
+    </update>
+
+</mapper>
