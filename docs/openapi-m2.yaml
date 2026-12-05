@@ -20,7 +20,7 @@ paths:
   /api/taxa/tree:
     get:
       tags: [分类树]
-      summary: 完整分类树（界→门→纲→目→科→属，含物种数与路径）
+      summary: 完整分类树（界→门→纲→目→科→属，含物种数与路径）（公开）
       responses:
         '200':
           description: OK
@@ -38,7 +38,7 @@ paths:
   /api/taxa:
     get:
       tags: [分类树]
-      summary: 扁平分类列表（筛选下拉框）
+      summary: 扁平分类列表（筛选下拉框）（公开）
       responses:
         '200':
           description: OK
@@ -56,7 +56,7 @@ paths:
   /api/taxa/{id}:
     get:
       tags: [分类树]
-      summary: 分类节点 + 直接下级（一对多）
+      summary: 分类节点 + 直接下级（一对多）（公开）
       parameters:
         - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
       responses:
@@ -74,7 +74,7 @@ paths:
   /api/species:
     get:
       tags: [物种图鉴]
-      summary: 物种分页列表
+      summary: 物种分页列表（公开）
       parameters:
         - {name: keyword, in: query, schema: {type: string}, description: 中文名/学名/别名模糊搜索}
         - {name: taxonId, in: query, schema: {type: integer, format: int64}, description: 分类节点（含所有下级）}
@@ -94,7 +94,7 @@ paths:
                   data: {$ref: '#/components/schemas/SpeciesPage'}
     post:
       tags: [物种图鉴]
-      summary: 新增物种（EXPERT / SYS_ADMIN / SUPER_ADMIN）
+      summary: 新增物种（管理员）
       requestBody:
         required: true
         content:
@@ -115,7 +115,7 @@ paths:
   /api/species/{id}:
     get:
       tags: [物种图鉴]
-      summary: 物种详情（含收藏状态；浏览量 +1）
+      summary: 物种详情（含收藏状态；浏览量 +1）（公开）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -131,7 +131,7 @@ paths:
                   data: {$ref: '#/components/schemas/Species'}
     put:
       tags: [物种图鉴]
-      summary: 修改物种（EXPERT / SYS_ADMIN / SUPER_ADMIN）
+      summary: 修改物种（管理员）
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -147,7 +147,7 @@ paths:
               schema: {$ref: '#/components/schemas/ResultVoid'}
     delete:
       tags: [物种图鉴]
-      summary: 逻辑删除（SYS_ADMIN / SUPER_ADMIN）
+      summary: 逻辑删除（管理员）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -160,7 +160,7 @@ paths:
   /api/species/batch-delete:
     post:
       tags: [物种图鉴]
-      summary: 批量逻辑删除（SYS_ADMIN / SUPER_ADMIN，返回成功/失败明细）
+      summary: 批量逻辑删除（管理员，返回成功/失败明细）
       requestBody:
         required: true
         content:
@@ -191,7 +191,7 @@ paths:
   /api/species/taxa/options:
     get:
       tags: [物种图鉴]
-      summary: 属级节点下拉选项
+      summary: 属级节点下拉选项（公开）
       responses:
         '200':
           description: OK
@@ -209,7 +209,7 @@ paths:
   /api/species/{id}/revisions:
     get:
       tags: [资料修订]
-      summary: 某物种的修订记录（公众只返回已通过）
+      summary: 某物种的修订记录（公开，只返回已通过）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -229,7 +229,7 @@ paths:
   /api/species/{id}/favorite:
     post:
       tags: [收藏]
-      summary: 收藏/取消收藏（切换，需登录）
+      summary: 收藏/取消收藏（切换）（需登录）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -296,7 +296,7 @@ paths:
               schema: {$ref: '#/components/schemas/ResultVoid'}
     get:
       tags: [资料修订]
-      summary: 修订分页列表（仅管理员）
+      summary: 修订分页列表（管理员）
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [PENDING, APPROVED, REJECTED]}}
         - {name: page, in: query, schema: {type: integer, default: 1}}
@@ -316,7 +316,7 @@ paths:
   /api/species/revisions/{id}/review:
     post:
       tags: [资料修订]
-      summary: 审核修订（仅管理员；approve=true 回写档案）
+      summary: 审核修订（管理员；approve=true 回写档案）
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
