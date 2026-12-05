@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: 森知平台 · M2 生物分类树与物种图鉴
-  version: 1.0.0
+  version: 1.1.0
   description: |
     归属模块：M2（feature-species）。
-    统一响应 `{code, message, data}`：code=200 成功，400 参数错误，401 未登录，403 无权限，404 不存在，409 状态冲突。
-    鉴权使用 HttpSession（Cookie JSESSIONID）；标注 🔒 的接口需登录，标注 👑 的接口仅 SUPER_ADMIN / SYS_ADMIN。
+    统一响应 {code, message, data}：code=200 成功，400 参数错误，401 未登录，403 无权限，404 不存在，409 状态冲突。
+    鉴权使用 HttpSession（Cookie JSESSIONID）。
+    本文件每个接口都显式定义 code/message/data，不使用 allOf，避免导入工具合并模型产生歧义。
 servers:
   - url: http://localhost:2008/backend-1.0-SNAPSHOT
     description: 本地 Tomcat 9（context 以实际 war 名为准）
@@ -26,13 +27,13 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: {$ref: '#/components/schemas/Taxon'}
+                type: object
+                properties:
+                  code: {type: integer, example: 200}
+                  message: {type: string, example: OK}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Taxon'}
 
   /api/taxa:
     get:
@@ -44,13 +45,13 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: {$ref: '#/components/schemas/Taxon'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Taxon'}
 
   /api/taxa/{id}:
     get:
@@ -64,11 +65,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {$ref: '#/components/schemas/Taxon'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Taxon'}
 
   /api/species:
     get:
@@ -86,11 +87,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {$ref: '#/components/schemas/SpeciesPage'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/SpeciesPage'}
     post:
       tags: [物种图鉴]
       summary: 新增物种（EXPERT / SYS_ADMIN / SUPER_ADMIN）
@@ -105,11 +106,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {type: integer, format: int64}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {type: integer, format: int64}
 
   /api/species/{id}:
     get:
@@ -123,11 +124,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {$ref: '#/components/schemas/Species'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Species'}
     put:
       tags: [物种图鉴]
       summary: 修改物种（EXPERT / SYS_ADMIN / SUPER_ADMIN）
@@ -139,14 +140,22 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/SpeciesSaveRequest'}
       responses:
-        '200': {description: OK}
+        '200':
+          description: OK（data 为 null）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResultVoid'}
     delete:
       tags: [物种图鉴]
       summary: 逻辑删除（SYS_ADMIN / SUPER_ADMIN）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
-        '200': {description: OK}
+        '200':
+          description: OK（data 为 null）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResultVoid'}
 
   /api/species/batch-delete:
     post:
@@ -173,11 +182,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {$ref: '#/components/schemas/BatchDeleteResult'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/BatchDeleteResult'}
 
   /api/species/taxa/options:
     get:
@@ -189,18 +198,18 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: {$ref: '#/components/schemas/Taxon'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Taxon'}
 
   /api/species/{id}/revisions:
     get:
       tags: [资料修订]
-      summary: 某物种的修订记录
+      summary: 某物种的修订记录（公众只返回已通过）
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -209,13 +218,13 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: {$ref: '#/components/schemas/SpeciesRevision'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/SpeciesRevision'}
 
   /api/species/{id}/favorite:
     post:
@@ -229,11 +238,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {type: boolean}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {type: boolean}
 
   /api/species/favorites/mine:
     get:
@@ -245,13 +254,13 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data:
-                        type: array
-                        items: {$ref: '#/components/schemas/Species'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/Species'}
 
   /api/species/revisions:
     post:
@@ -280,7 +289,11 @@ paths:
                     source: {type: string}
                     protectedLevel: {type: string}
       responses:
-        '200': {description: OK}
+        '200':
+          description: OK（data 为 null）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResultVoid'}
     get:
       tags: [资料修订]
       summary: 修订分页列表（仅管理员）
@@ -294,11 +307,11 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Result'
-                  - type: object
-                    properties:
-                      data: {$ref: '#/components/schemas/RevisionPage'}
+                type: object
+                properties:
+                  code: {type: integer}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/RevisionPage'}
 
   /api/species/revisions/{id}/review:
     post:
@@ -317,7 +330,11 @@ paths:
                 approve: {type: boolean}
                 comment: {type: string, maxLength: 255}
       responses:
-        '200': {description: OK}
+        '200':
+          description: OK（data 为 null）
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResultVoid'}
 
 components:
   parameters:
@@ -328,12 +345,12 @@ components:
       schema: {type: integer, format: int64}
 
   schemas:
-    Result:
+    ResultVoid:
       type: object
-      description: 统一响应外壳；data 的具体类型由各接口 allOf 的第二段定义
       properties:
         code: {type: integer, example: 200}
         message: {type: string, example: OK}
+        data: {nullable: true, description: 固定为 null}
     SpeciesPage:
       type: object
       properties:
@@ -358,7 +375,7 @@ components:
       type: object
       properties:
         id: {type: integer, format: int64}
-        taxonId: {type: integer, format: int64, description: 所属「属」节点ID}
+        taxonId: {type: integer, format: int64}
         cnName: {type: string, example: 东北虎}
         scientificName: {type: string, example: Panthera tigris altaica}
         alias: {type: string, nullable: true}
@@ -367,15 +384,29 @@ components:
         intro: {type: string, nullable: true}
         source: {type: string, nullable: true}
         imageFileId: {type: integer, format: int64, nullable: true}
-        protectedLevel: {type: string, example: 国家一级}
+        protectedLevel: {type: string, nullable: true, example: 国家一级}
         status: {type: integer, enum: [0, 1]}
         viewCount: {type: integer}
         createdBy: {type: integer, format: int64, nullable: true}
-        createdAt: {type: string}
+        isDeleted: {type: integer, nullable: true}
+        createdAt: {type: string, nullable: true}
         updatedAt: {type: string, nullable: true}
-        taxon: {$ref: '#/components/schemas/Taxon'}
+        taxon: {$ref: '#/components/schemas/TaxonBrief'}
         favoriteCount: {type: integer}
         favorited: {type: boolean}
+    TaxonBrief:
+      type: object
+      description: 物种里嵌套的所属「属」节点（列表/收藏只查部分字段）
+      properties:
+        id: {type: integer, format: int64}
+        parentId: {type: integer, format: int64, nullable: true}
+        name: {type: string}
+        latinName: {type: string, nullable: true}
+        taxonRank: {type: string}
+        treeLevel: {type: integer, nullable: true}
+        sortNo: {type: integer, nullable: true}
+        path: {type: string, nullable: true}
+        rankLabel: {type: string, nullable: true}
     SpeciesSaveRequest:
       type: object
       required: [taxonId, cnName, scientificName]
@@ -399,10 +430,13 @@ components:
         name: {type: string}
         latinName: {type: string, nullable: true}
         taxonRank: {type: string, enum: [KINGDOM, PHYLUM, CLASS, ORDER, FAMILY, GENUS]}
-        rankLabel: {type: string, description: 界/门/纲/目/科/属}
+        rankLabel: {type: string, nullable: true, description: 界/门/纲/目/科/属}
         treeLevel: {type: integer, nullable: true, description: 1-6}
         sortNo: {type: integer, nullable: true}
         description: {type: string, nullable: true}
+        isDeleted: {type: integer, nullable: true}
+        createdAt: {type: string, nullable: true}
+        updatedAt: {type: string, nullable: true}
         path: {type: string, nullable: true, example: 动物界 > 脊索动物门 > 哺乳纲 > 食肉目 > 猫科 > 豹属}
         speciesCount: {type: integer}
         children:
@@ -432,10 +466,10 @@ components:
         status: {type: string, enum: [PENDING, APPROVED, REJECTED]}
         reviewerId: {type: integer, format: int64, nullable: true}
         reviewComment: {type: string, nullable: true}
-        createdAt: {type: string, format: date-time}
-        reviewedAt: {type: string, format: date-time, nullable: true}
-        speciesName: {type: string}
-        applicantName: {type: string}
+        createdAt: {type: string, nullable: true}
+        reviewedAt: {type: string, nullable: true}
+        speciesName: {type: string, nullable: true}
+        applicantName: {type: string, nullable: true}
         reviewerName: {type: string, nullable: true}
     BatchDeleteResult:
       type: object
