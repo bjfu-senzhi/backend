@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.species.mapper.SpeciesRevisionMapper">
+
+    <resultMap id="RevisionMap" type="edu.bjfu.senzhi.backend.module.species.entity.SpeciesRevision">
+        <id column="id" property="id"/>
+        <result column="species_id" property="speciesId"/>
+        <result column="applicant_id" property="applicantId"/>
+        <result column="reason" property="reason"/>
+        <result column="changes_json" property="changesJson"/>
+        <result column="status" property="status"/>
+        <result column="reviewer_id" property="reviewerId"/>
+        <result column="review_comment" property="reviewComment"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="reviewed_at" property="reviewedAt"/>
+        <result column="species_name" property="speciesName"/>
+        <result column="applicant_name" property="applicantName"/>
+        <result column="reviewer_name" property="reviewerName"/>
+    </resultMap>
+
+    <sql id="Select_With_Names">
+        SELECT r.id, r.species_id, r.applicant_id, r.reason, r.changes_json, r.status,
+               r.reviewer_id, r.review_comment, r.created_at, r.reviewed_at,
+               s.cn_name AS species_name,
+               u1.real_name AS applicant_name,
+               u2.real_name AS reviewer_name
+        FROM bio_species_revision r
+        LEFT JOIN bio_species s ON s.id = r.species_id
+        LEFT JOIN sys_user u1 ON u1.id = r.applicant_id
+        LEFT JOIN sys_user u2 ON u2.id = r.reviewer_id
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.species.entity.SpeciesRevision"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO bio_species_revision (species_id, applicant_id, reason, changes_json, status)
+        VALUES (#{speciesId}, #{applicantId}, #{reason}, #{changesJson}, 'PENDING')
+    </insert>
+
+    <select id="selectById" resultMap="RevisionMap">
+        <include refid="Select_With_Names"/>
+        WHERE r.id = #{id}
+    </select>
+
+    <select id="selectBySpeciesId" resultMap="RevisionMap">
+        <include refid="Select_With_Names"/>
+        WHERE r.species_id = #{speciesId}
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+
+    <select id="selectPage" resultMap="RevisionMap">
+        <include refid="Select_With_Names"/>
+        <where>
+            <if test="status != null and status != ''">
+                r.status = #{status}
+            </if>
+        </where>
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1) FROM bio_species_revision r
+        <where>
+            <if test="status != null and status != ''">
+                r.status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <update id="updateReview">
+        UPDATE bio_species_revision
+        SET status = #{status},
+            reviewer_id = #{reviewerId},
+            review_comment = #{comment},
+            reviewed_at = NOW()
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+</mapper>

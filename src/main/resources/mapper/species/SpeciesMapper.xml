@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.species.mapper.SpeciesMapper">
+
+    <sql id="Base_Column_List">
+        s.id, s.taxon_id, s.cn_name, s.scientific_name, s.alias, s.habitat, s.morphology,
+        s.intro, s.source, s.image_file_id, s.protected_level, s.status, s.view_count,
+        s.created_by, s.is_deleted, s.created_at, s.updated_at
+    </sql>
+
+    <!-- 一对一：物种 + 所属属节点 -->
+    <resultMap id="SpeciesWithTaxonMap" type="edu.bjfu.senzhi.backend.module.species.entity.Species">
+        <id column="id" property="id"/>
+        <result column="taxon_id" property="taxonId"/>
+        <result column="cn_name" property="cnName"/>
+        <result column="scientific_name" property="scientificName"/>
+        <result column="alias" property="alias"/>
+        <result column="habitat" property="habitat"/>
+        <result column="morphology" property="morphology"/>
+        <result column="intro" property="intro"/>
+        <result column="source" property="source"/>
+        <result column="image_file_id" property="imageFileId"/>
+        <result column="protected_level" property="protectedLevel"/>
+        <result column="status" property="status"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <association property="taxon" javaType="edu.bjfu.senzhi.backend.module.species.entity.Taxon">
+            <id column="t_id" property="id"/>
+            <result column="t_parent_id" property="parentId"/>
+            <result column="t_name" property="name"/>
+            <result column="t_latin_name" property="latinName"/>
+            <result column="t_taxon_rank" property="taxonRank"/>
+            <result column="t_tree_level" property="treeLevel"/>
+        </association>
+    </resultMap>
+
+    <sql id="Taxon_Columns">
+        t.id AS t_id, t.parent_id AS t_parent_id, t.name AS t_name,
+        t.latin_name AS t_latin_name, t.taxon_rank AS t_taxon_rank, t.tree_level AS t_tree_level
+    </sql>
+
+    <sql id="Page_Where">
+        <where>
+            s.is_deleted = 0
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (s.cn_name LIKE CONCAT('%', #{q.keyword}, '%')
+                  OR s.scientific_name LIKE CONCAT('%', #{q.keyword}, '%')
+                  OR s.alias LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+            <if test="q.taxonIds != null and q.taxonIds.size() > 0">
+                AND s.taxon_id IN
+                <foreach collection="q.taxonIds" item="tid" open="(" separator="," close=")">
+                    #{tid}
+                </foreach>
+            </if>
+            <if test="q.status != null">
+                AND s.status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultMap="SpeciesWithTaxonMap">
+        SELECT <include refid="Base_Column_List"/>, <include refid="Taxon_Columns"/>
+        FROM bio_species s
+        LEFT JOIN bio_taxon t ON t.id = s.taxon_id AND t.is_deleted = 0
+        <include refid="Page_Where"/>
+        ORDER BY s.updated_at DESC, s.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM bio_species s
+        <include refid="Page_Where"/>
+    </select>
+
+    <select id="selectById" resultMap="SpeciesWithTaxonMap">
+        SELECT <include refid="Base_Column_List"/>, <include refid="Taxon_Columns"/>
+        FROM bio_species s
+        LEFT JOIN bio_taxon t ON t.id = s.taxon_id AND t.is_deleted = 0
+        WHERE s.id = #{id} AND s.is_deleted = 0
+    </select>
+
+    <select id="selectAllBrief" resultType="edu.bjfu.senzhi.backend.module.species.entity.Species">
+        SELECT id, taxon_id, cn_name, scientific_name, protected_level, status
+        FROM bio_species
+        WHERE is_deleted = 0
+        ORDER BY id
+    </select>
+
+    <select id="selectBriefByIds" resultType="edu.bjfu.senzhi.backend.module.species.entity.Species">
+        SELECT id, taxon_id, cn_name, scientific_name, protected_level, status
+        FROM bio_species
+        WHERE is_deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.species.entity.Species"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO bio_species
+            (taxon_id, cn_name, scientific_name, alias, habitat, morphology, intro, source,
+             image_file_id, protected_level, status, created_by)
+        VALUES
+            (#{taxonId}, #{cnName}, #{scientificName}, #{alias}, #{habitat}, #{morphology},
+             #{intro}, #{source}, #{imageFileId}, #{protectedLevel}, #{status}, #{createdBy})
+    </insert>
+
+    <!-- 动态更新：修订审核只回写 JSON 中出现的字段 -->
+    <update id="updateSelective" parameterType="edu.bjfu.senzhi.backend.module.species.entity.Species">
+        UPDATE bio_species
+        <set>
+            <if test="taxonId != null">taxon_id = #{taxonId},</if>
+            <if test="cnName != null">cn_name = #{cnName},</if>
+            <if test="scientificName != null">scientific_name = #{scientificName},</if>
+            <if test="alias != null">alias = #{alias},</if>
+            <if test="habitat != null">habitat = #{habitat},</if>
+            <if test="morphology != null">morphology = #{morphology},</if>
+            <if test="intro != null">intro = #{intro},</if>
+            <if test="source != null">source = #{source},</if>
+            <if test="imageFileId != null">image_file_id = #{imageFileId},</if>
+            <if test="protectedLevel != null">protected_level = #{protectedLevel},</if>
+            <if test="status != null">status = #{status},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="logicDelete">
+        UPDATE bio_species SET is_deleted = 1 WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="batchLogicDelete">
+        UPDATE bio_species SET is_deleted = 1
+        WHERE is_deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 浏览量自增：显式保持 updated_at，避免看详情把物种顶到列表最前 -->
+    <update id="increaseViewCount">
+        UPDATE bio_species SET view_count = view_count + 1, updated_at = updated_at
+        WHERE id = #{id}
+    </update>
+</mapper>
