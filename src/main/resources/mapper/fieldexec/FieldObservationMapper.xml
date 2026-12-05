@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.fieldexec.mapper.FieldObservationMapper">
+
+    <sql id="Base_Column_List">
+        id, task_id, task_snapshot_ver, zone_id, site_id, gps_check_id, executor_id, unit_id,
+        observe_at, habitat, quantity, behavior_desc, tentative_species, species_id, identify_status,
+        lng, lat, source, media_sample_ids, photo_count, audio_count,
+        status, remark, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.FieldObservation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO field_observation
+            (task_id, task_snapshot_ver, zone_id, site_id, gps_check_id, executor_id, unit_id,
+             observe_at, habitat, quantity, behavior_desc, tentative_species, species_id, identify_status,
+             lng, lat, source, media_sample_ids, photo_count, audio_count, status, remark)
+        VALUES
+            (#{taskId}, #{taskSnapshotVer}, #{zoneId}, #{siteId}, #{gpsCheckId}, #{executorId}, #{unitId},
+             #{observeAt}, #{habitat}, #{quantity}, #{behaviorDesc}, #{tentativeSpecies}, #{speciesId}, #{identifyStatus},
+             #{lng}, #{lat}, #{source}, #{mediaSampleIds}, #{photoCount}, #{audioCount}, #{status}, #{remark})
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.FieldObservation">
+        UPDATE field_observation
+        SET task_snapshot_ver = #{taskSnapshotVer}, zone_id = #{zoneId}, site_id = #{siteId},
+            gps_check_id = #{gpsCheckId}, observe_at = #{observeAt}, habitat = #{habitat},
+            quantity = #{quantity}, behavior_desc = #{behaviorDesc}, tentative_species = #{tentativeSpecies},
+            species_id = #{speciesId}, identify_status = #{identifyStatus}, lng = #{lng}, lat = #{lat},
+            source = #{source}, media_sample_ids = #{mediaSampleIds}, photo_count = #{photoCount},
+            audio_count = #{audioCount}, status = #{status}, remark = #{remark}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.FieldObservation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_observation
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            o.is_deleted = 0
+            <if test="!admin and unitId != null">
+                AND o.unit_id = #{unitId}
+            </if>
+            <if test="q.taskId != null">
+                AND o.task_id = #{q.taskId}
+            </if>
+            <if test="q.siteId != null">
+                AND o.site_id = #{q.siteId}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND o.status = #{q.status}
+            </if>
+            <if test="q.identifyStatus != null and q.identifyStatus != ''">
+                AND o.identify_status = #{q.identifyStatus}
+            </if>
+            <if test="q.executorId != null">
+                AND o.executor_id = #{q.executorId}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (o.habitat LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR o.tentative_species LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR o.behavior_desc LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.FieldObservation">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_observation o
+        <include refid="Page_Where"/>
+        ORDER BY o.observe_at DESC, o.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_observation o
+        <include refid="Page_Where"/>
+    </select>
+
+    <select id="countSubmittedByTask" resultType="long">
+        SELECT COUNT(1)
+        FROM field_observation
+        WHERE task_id = #{taskId} AND is_deleted = 0 AND status IN ('SUBMITTED', 'APPROVED')
+    </select>
+
+    <update id="markDeleted">
+        UPDATE field_observation
+        SET is_deleted = 1, updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+</mapper>

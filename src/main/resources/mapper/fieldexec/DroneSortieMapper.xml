@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.fieldexec.mapper.DroneSortieMapper">
+
+    <sql id="Base_Column_List">
+        id, task_id, zone_id, plan_version, executor_id, unit_id, sortie_no,
+        start_at, end_at, anomaly_desc, summary, image_file_ids, media_sample_ids,
+        status, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.DroneSortie"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO field_drone_sortie
+            (task_id, zone_id, plan_version, executor_id, unit_id, sortie_no,
+             start_at, end_at, anomaly_desc, summary, image_file_ids, status)
+        VALUES
+            (#{taskId}, #{zoneId}, #{planVersion}, #{executorId}, #{unitId}, #{sortieNo},
+             #{startAt}, #{endAt}, #{anomalyDesc}, #{summary}, #{imageFileIds}, #{status})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.DroneSortie">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_drone_sortie
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByTask" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.DroneSortie">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_drone_sortie
+        <where>
+            is_deleted = 0
+            AND task_id = #{taskId}
+            <if test="!admin and unitId != null">
+                AND unit_id = #{unitId}
+            </if>
+        </where>
+        ORDER BY start_at DESC, id DESC
+    </select>
+
+    <select id="countByTask" resultType="long">
+        SELECT COUNT(1)
+        FROM field_drone_sortie
+        WHERE task_id = #{taskId} AND is_deleted = 0
+    </select>
+
+</mapper>
