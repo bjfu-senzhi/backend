@@ -21,8 +21,9 @@
     <!-- 一对多：一个分类节点下的直接下级节点 -->
     <resultMap id="TaxonWithChildrenMap" type="edu.bjfu.senzhi.backend.module.species.entity.Taxon"
                extends="TaxonMap">
+        <!-- fetchType="eager"：直接加载下级，避免返回 Javassist 延迟代理导致 Jackson 序列化失败 -->
         <collection property="children" ofType="edu.bjfu.senzhi.backend.module.species.entity.Taxon"
-                    select="selectChildren" column="id"/>
+                    select="selectChildren" column="id" fetchType="eager"/>
     </resultMap>
 
     <sql id="Base_Column_List">
