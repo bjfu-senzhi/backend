@@ -5,6 +5,10 @@ import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
+import edu.bjfu.senzhi.backend.module.identify.dto.IdentifyTaskSnapshot;
+import edu.bjfu.senzhi.backend.module.identify.enums.IdentifyStatus;
+import edu.bjfu.senzhi.backend.module.identify.enums.IdentifyType;
+import edu.bjfu.senzhi.backend.module.identify.service.IdentifyTaskLookupService;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleCreateRequest;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleQuery;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleWriteCommand;
@@ -43,8 +47,12 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
 
     private final SpeciesSampleMapper sampleMapper;
 
-    public SampleServiceImpl(SpeciesSampleMapper sampleMapper) {
+    private final IdentifyTaskLookupService identifyTaskLookup;
+
+    public SampleServiceImpl(SpeciesSampleMapper sampleMapper,
+                             IdentifyTaskLookupService identifyTaskLookup) {
         this.sampleMapper = sampleMapper;
+        this.identifyTaskLookup = identifyTaskLookup;
     }
 
     @Override
@@ -64,11 +72,13 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         if (source == SampleSource.OBSERVATION && request.getObservationId() == null) {
             throw new BizException(ErrorCode.BAD_REQUEST, "观察转存样本必须携带 observationId");
         }
+        if (request.getIdentifyTaskId() != null) {
+            checkIdentifyTask(request, type, userId);
+        }
 
         SpeciesSample existed = sampleMapper.selectByFileId(request.getFileId());
         if (existed != null) {
-            log.info("文件 {} 已存在样本 {}，按幂等语义直接返回", request.getFileId(), existed.getId());
-            return existed.getId();
+            return reuseExistingSample(existed, request);
         }
 
         SpeciesSample sample = new SpeciesSample();
@@ -236,6 +246,51 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /**
+     * 识别转存校验：任务必须存在、属于当前用户、已识别成功，且样本介质与识别类型一致。
+     *
+     * <p>只读取 identify 模块提供的只读快照（{@link IdentifyTaskLookupService}），
+     * 不直接注入对方 Mapper，符合模块隔离规范。</p>
+     */
+    private void checkIdentifyTask(SampleCreateRequest request, SampleType type, Long userId) {
+        IdentifyTaskSnapshot task = identifyTaskLookup.find(request.getIdentifyTaskId());
+        if (task == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "识别任务不存在：" + request.getIdentifyTaskId());
+        }
+        if (!task.getUserId().equals(userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权使用他人的识别任务转存样本");
+        }
+        if (!IdentifyStatus.SUCCESS.getCode().equals(task.getStatus())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "仅识别成功的任务可以转存样本");
+        }
+        SampleType expected = IdentifyType.AUDIO.getCode().equals(task.getIdentifyType())
+                ? SampleType.AUDIO : SampleType.IMAGE;
+        if (type != expected) {
+            throw new BizException(ErrorCode.BAD_REQUEST,
+                    "样本介质与识别类型不一致：任务为 " + task.getIdentifyType() + "，样本为 " + type.getCode());
+        }
+    }
+
+    /**
+     * 同一文件已有样本时按幂等返回。区别在于“待鉴定样本”允许在后续确认物种时补全，
+     * 已确定物种的样本不允许被静默改写为另一个物种（同一媒体只对应一条样本身份）。
+     */
+    private Long reuseExistingSample(SpeciesSample existed, SampleCreateRequest request) {
+        Long targetSpeciesId = request.getSpeciesId();
+        if (targetSpeciesId != null) {
+            if (existed.getSpeciesId() == null) {
+                if (sampleMapper.updateSpeciesIfPending(existed.getId(), targetSpeciesId) > 0) {
+                    log.info("待鉴定样本 {} 补全物种为 {}", existed.getId(), targetSpeciesId);
+                }
+            } else if (!existed.getSpeciesId().equals(targetSpeciesId)) {
+                throw new BizException(ErrorCode.CONFLICT,
+                        "该媒体已保存为物种 " + existed.getSpeciesId() + " 的样本，不能重复保存为其他物种");
+            }
+        }
+        log.info("文件 {} 已存在样本 {}，按幂等语义直接返回", request.getFileId(), existed.getId());
+        return existed.getId();
     }
 
     private SpeciesSample requireAccessible(Long id, Long userId, boolean admin) {

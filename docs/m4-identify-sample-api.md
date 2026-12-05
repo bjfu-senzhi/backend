@@ -123,6 +123,10 @@
 
 `sourceType=IDENTIFY` 必须带 `identifyTaskId`；`sourceType=OBSERVATION` 必须带 `observationId`；缺省 `UPLOAD`。返回样本 ID（已存在则返回既有 ID）。
 
+识别转存会校验：任务存在、属于当前用户、状态为 `SUCCESS`，且样本介质与识别类型匹配（`AUDIO` 任务只能转存音频样本，其余类型只能是图像样本）；不满足分别返回 `404` / `403` / `400`。
+
+幂等与补种：同一 `fileId` 再次保存返回既有样本 ID。若既有样本仍是待鉴定（`speciesId=null`）且本次请求带 `speciesId`，则补全该样本的物种；若既有样本已确定物种且与本次不一致，返回 `409`，不会静默改写。
+
 ### 4.2 样本列表
 
 `GET /api/samples?sampleType=AUDIO&speciesId=&pendingOnly=true&keyword=&page=1&size=20`
