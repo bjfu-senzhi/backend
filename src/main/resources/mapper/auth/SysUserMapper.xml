@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.auth.mapper.SysUserMapper">
+
+    <resultMap id="BaseResultMap" type="edu.bjfu.senzhi.backend.module.auth.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password_hash" property="passwordHash"/>
+        <result column="real_name" property="realName"/>
+        <result column="email" property="email"/>
+        <result column="phone" property="phone"/>
+        <result column="avatar_file_id" property="avatarFileId"/>
+        <result column="security_question" property="securityQuestion"/>
+        <result column="security_answer_hash" property="securityAnswerHash"/>
+        <result column="status" property="status"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="last_login_at" property="lastLoginAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 列表查询不投影任何口令/密保摘要字段，避免敏感数据进入 VO 的风险 -->
+    <resultMap id="SummaryResultMap" type="edu.bjfu.senzhi.backend.module.auth.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="real_name" property="realName"/>
+        <result column="email" property="email"/>
+        <result column="phone" property="phone"/>
+        <result column="avatar_file_id" property="avatarFileId"/>
+        <result column="status" property="status"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="last_login_at" property="lastLoginAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="BaseColumns">
+        id, username, password_hash, real_name, email, phone, avatar_file_id,
+        security_question, security_answer_hash, status, is_deleted,
+        last_login_at, created_at, updated_at
+    </sql>
+
+    <sql id="SummaryColumns">
+        id, username, real_name, email, phone, avatar_file_id,
+        status, is_deleted, last_login_at, created_at, updated_at
+    </sql>
+
+    <!-- 查询条件：后台分页与统计共用 -->
+    <sql id="PageWhere">
+        <where>
+            u.is_deleted = 0
+            <if test="q.username != null and q.username != ''">
+                AND u.username LIKE CONCAT('%', #{q.username}, '%')
+            </if>
+            <if test="q.realName != null and q.realName != ''">
+                AND u.real_name LIKE CONCAT('%', #{q.realName}, '%')
+            </if>
+            <if test="q.status != null">
+                AND u.status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM sys_user
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByUsername" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM sys_user
+        WHERE username = #{username} AND is_deleted = 0
+    </select>
+
+    <select id="selectByEmail" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM sys_user
+        WHERE email = #{email} AND is_deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.auth.entity.SysUser"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO sys_user (username, password_hash, real_name, email, phone,
+                              avatar_file_id, security_question, security_answer_hash,
+                              status, is_deleted)
+        VALUES (#{username}, #{passwordHash}, #{realName}, #{email}, #{phone},
+                #{avatarFileId}, #{securityQuestion}, #{securityAnswerHash},
+                #{status}, #{isDeleted})
+    </insert>
+
+    <update id="updateProfile" parameterType="edu.bjfu.senzhi.backend.module.auth.entity.SysUser">
+        UPDATE sys_user
+        SET real_name      = #{realName},
+            email          = #{email},
+            phone          = #{phone},
+            avatar_file_id = #{avatarFileId}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="updatePassword">
+        UPDATE sys_user
+        SET password_hash = #{passwordHash}
+        WHERE id = #{userId} AND is_deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_user
+        SET status = #{status}
+        WHERE id = #{userId} AND is_deleted = 0
+    </update>
+
+    <update id="touchLastLoginAt">
+        UPDATE sys_user
+        SET last_login_at = #{lastLoginAt}
+        WHERE id = #{userId} AND is_deleted = 0
+    </update>
+
+    <update id="logicDelete">
+        UPDATE sys_user
+        SET is_deleted = 1
+        WHERE id = #{userId} AND is_deleted = 0
+    </update>
+
+    <select id="selectPage" resultMap="SummaryResultMap">
+        SELECT
+        <trim suffixOverrides=",">
+            u.id, u.username, u.real_name, u.email, u.phone, u.avatar_file_id,
+            u.status, u.is_deleted, u.last_login_at, u.created_at, u.updated_at,
+        </trim>
+        FROM sys_user u
+        <if test="q.roleCode != null and q.roleCode != ''">
+            INNER JOIN sys_user_role ur ON ur.user_id = u.id
+            INNER JOIN sys_role r ON r.id = ur.role_id
+        </if>
+        <include refid="PageWhere"/>
+        <if test="q.roleCode != null and q.roleCode != ''">
+            AND r.role_code = #{q.roleCode}
+        </if>
+        ORDER BY u.id ASC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(DISTINCT u.id)
+        FROM sys_user u
+        <if test="q.roleCode != null and q.roleCode != ''">
+            INNER JOIN sys_user_role ur ON ur.user_id = u.id
+            INNER JOIN sys_role r ON r.id = ur.role_id
+        </if>
+        <include refid="PageWhere"/>
+        <if test="q.roleCode != null and q.roleCode != ''">
+            AND r.role_code = #{q.roleCode}
+        </if>
+    </select>
+
+    <select id="countActiveSuperAdmins" resultType="long">
+        SELECT COUNT(DISTINCT u.id)
+        FROM sys_user u
+        INNER JOIN sys_user_role ur ON ur.user_id = u.id
+        INNER JOIN sys_role r ON r.id = ur.role_id
+        WHERE r.role_code = 'SUPER_ADMIN'
+          AND r.is_super_admin = 1
+          AND u.is_deleted = 0
+          AND u.status = 1
+        <if test="excludeUserId != null">
+            AND u.id != #{excludeUserId}
+        </if>
+    </select>
+
+    <select id="selectActiveSuperAdminIdsForUpdate" resultType="long">
+        SELECT u.id
+        FROM sys_user u
+        INNER JOIN sys_user_role ur ON ur.user_id = u.id
+        INNER JOIN sys_role r ON r.id = ur.role_id
+        WHERE r.role_code = 'SUPER_ADMIN'
+          AND r.is_super_admin = 1
+          AND u.is_deleted = 0
+          AND u.status = 1
+        ORDER BY u.id
+        FOR UPDATE
+    </select>
+
+</mapper>

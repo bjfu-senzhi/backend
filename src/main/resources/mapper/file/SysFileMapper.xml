@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.file.mapper.SysFileMapper">
+
+    <resultMap id="BaseResultMap" type="edu.bjfu.senzhi.backend.module.file.entity.SysFile">
+        <id column="id" property="id"/>
+        <result column="original_name" property="originalName"/>
+        <result column="stored_name" property="storedName"/>
+        <result column="storage_path" property="storagePath"/>
+        <result column="file_ext" property="fileExt"/>
+        <result column="mime_type" property="mimeType"/>
+        <result column="media_category" property="mediaCategory"/>
+        <result column="file_size" property="fileSize"/>
+        <result column="sha256_hash" property="sha256Hash"/>
+        <result column="access_scope" property="accessScope"/>
+        <result column="org_id" property="orgId"/>
+        <result column="uploader_id" property="uploaderId"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="BaseColumns">
+        id, original_name, stored_name, storage_path, file_ext, mime_type, media_category,
+        file_size, sha256_hash, access_scope, org_id, uploader_id, is_deleted,
+        created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumns"/>
+        FROM sys_file
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.file.entity.SysFile"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO sys_file (original_name, stored_name, storage_path, file_ext, mime_type,
+                              media_category, file_size, sha256_hash, access_scope, org_id,
+                              uploader_id, is_deleted)
+        VALUES (#{originalName}, #{storedName}, #{storagePath}, #{fileExt}, #{mimeType},
+                #{mediaCategory}, #{fileSize}, #{sha256Hash}, #{accessScope}, #{orgId},
+                #{uploaderId}, #{isDeleted})
+    </insert>
+
+    <update id="logicDelete">
+        UPDATE sys_file
+        SET is_deleted = 1
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="selectByBiz" resultMap="BaseResultMap">
+        SELECT
+        <trim suffixOverrides="," prefix="" >
+            f.id, f.original_name, f.stored_name, f.storage_path, f.file_ext, f.mime_type,
+            f.media_category, f.file_size, f.sha256_hash, f.access_scope, f.org_id,
+            f.uploader_id, f.is_deleted, f.created_at, f.updated_at,
+        </trim>
+        FROM sys_file f
+        INNER JOIN sys_file_relation r ON r.file_id = f.id
+        WHERE r.biz_type = #{bizType}
+          AND r.biz_id = #{bizId}
+          AND f.is_deleted = 0
+        ORDER BY r.sort_order ASC, f.id ASC
+    </select>
+
+</mapper>

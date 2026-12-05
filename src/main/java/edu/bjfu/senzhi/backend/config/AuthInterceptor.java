@@ -3,6 +3,7 @@ package edu.bjfu.senzhi.backend.config;
 import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
 import edu.bjfu.senzhi.backend.common.security.*;
+import edu.bjfu.senzhi.backend.module.auth.service.UserQueryService;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -13,7 +14,15 @@ import java.lang.reflect.Method;
 
 public class AuthInterceptor implements HandlerInterceptor {
     public static final String SESSION_USER_KEY = "LOGIN_USER";
-    private static final String SUPER_ADMIN_ROLE = "SUPER_ADMIN";
+
+    private UserQueryService userQueryService;
+
+    /**
+     * 由 spring-mvc.xml 注入；允许为空以兼容纯单元测试场景。
+     */
+    public void setUserQueryService(UserQueryService userQueryService) {
+        this.userQueryService = userQueryService;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -66,13 +75,31 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         if (!loginUser.hasAnyRole(value)) {
-            throw new BizException(ErrorCode.UNAUTHORIZED);
+            // 已登录但角色不足属于"无权限"，必须返回 403（401 仅用于未登录）
+            throw new BizException(ErrorCode.FORBIDDEN);
         }
     }
 
     protected LoginUser refreshUserStatus(LoginUser user, HttpSession session) {
-        // 默认直接返回 Session 中的用户信息
-        return user;
+        if (userQueryService == null) {
+            // 未装配查询服务时退化为信任会话内容（仅用于单测/演练）
+            return user;
+        }
+        LoginUser fresh = userQueryService.getLoginUser(user.getUserId());
+        if (fresh == null) {
+            // 账号被禁用/逻辑删除/已不存在：立即作废会话中的登录态，后续请求按未登录处理
+            session.removeAttribute(SESSION_USER_KEY);
+            return null;
+        }
+        String currentStamp = user.getCredentialStamp();
+        if (currentStamp != null && !currentStamp.equals(fresh.getCredentialStamp())) {
+            // 口令已变更（自助改密或密保重置）：作废旧会话，强制重新登录
+            session.removeAttribute(SESSION_USER_KEY);
+            return null;
+        }
+        // 角色或姓名等可能已变更，用最新登录态覆盖会话
+        session.setAttribute(SESSION_USER_KEY, fresh);
+        return fresh;
     }
 
     @Override
