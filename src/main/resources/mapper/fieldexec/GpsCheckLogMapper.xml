@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.fieldexec.mapper.GpsCheckLogMapper">
+
+    <sql id="Base_Column_List">
+        id, task_id, site_id, executor_id, unit_id,
+        measure_lng, measure_lat, accuracy_meters, locate_time, coordinate_system,
+        source, is_gps_actual, corrected_lng, corrected_lat, is_manual_override, override_reason,
+        radius_meters, distance_meters, in_range, check_result, exception_status,
+        is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.GpsCheckLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO field_gps_check_log
+            (task_id, site_id, executor_id, unit_id,
+             measure_lng, measure_lat, accuracy_meters, locate_time, coordinate_system,
+             source, is_gps_actual, corrected_lng, corrected_lat, is_manual_override, override_reason,
+             radius_meters, distance_meters, in_range, check_result, exception_status)
+        VALUES
+            (#{taskId}, #{siteId}, #{executorId}, #{unitId},
+             #{measureLng}, #{measureLat}, #{accuracyMeters}, #{locateTime}, #{coordinateSystem},
+             #{source}, #{isGpsActual}, #{correctedLng}, #{correctedLat}, #{isManualOverride}, #{overrideReason},
+             #{radiusMeters}, #{distanceMeters}, #{inRange}, #{checkResult}, #{exceptionStatus})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.GpsCheckLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_gps_check_log
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            g.is_deleted = 0
+            <if test="taskId != null">
+                AND g.task_id = #{taskId}
+            </if>
+            <if test="checkResult != null and checkResult != ''">
+                AND g.check_result = #{checkResult}
+            </if>
+            <if test="executorId != null">
+                AND g.executor_id = #{executorId}
+            </if>
+            <if test="!admin and unitId != null">
+                AND g.unit_id = #{unitId}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.GpsCheckLog">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_gps_check_log g
+        <include refid="Page_Where"/>
+        ORDER BY g.created_at DESC, g.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_gps_check_log g
+        <include refid="Page_Where"/>
+    </select>
+
+    <select id="countArrivedByTask" resultType="long">
+        SELECT COUNT(1)
+        FROM field_gps_check_log
+        WHERE task_id = #{taskId} AND is_deleted = 0 AND check_result = 'ARRIVED'
+    </select>
+
+</mapper>

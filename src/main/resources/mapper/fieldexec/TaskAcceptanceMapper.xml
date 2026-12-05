@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.fieldexec.mapper.TaskAcceptanceMapper">
+
+    <sql id="Base_Column_List">
+        id, task_id, task_snapshot_ver, submitter_id, reviewer_id, unit_id,
+        status, submit_at, review_at, all_required_sites_done, exception_approved,
+        material_complete, opinion, prev_acceptance_id, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO field_task_acceptance
+            (task_id, task_snapshot_ver, submitter_id, reviewer_id, unit_id,
+             status, submit_at, review_at, all_required_sites_done, exception_approved,
+             material_complete, opinion, prev_acceptance_id)
+        VALUES
+            (#{taskId}, #{taskSnapshotVer}, #{submitterId}, #{reviewerId}, #{unitId},
+             #{status}, #{submitAt}, #{reviewAt}, #{allRequiredSitesDone}, #{exceptionApproved},
+             #{materialComplete}, #{opinion}, #{prevAcceptanceId})
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance">
+        UPDATE field_task_acceptance
+        SET reviewer_id = #{reviewerId}, status = #{status}, review_at = #{reviewAt},
+            opinion = #{opinion}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_task_acceptance
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectLatestByTask" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_task_acceptance
+        WHERE task_id = #{taskId} AND is_deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            a.is_deleted = 0
+            <if test="!admin and unitId != null">
+                AND a.unit_id = #{unitId}
+            </if>
+            <if test="q.taskId != null">
+                AND a.task_id = #{q.taskId}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND a.status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance">
+        SELECT <include refid="Base_Column_List"/>
+        FROM field_task_acceptance a
+        <include refid="Page_Where"/>
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_task_acceptance a
+        <include refid="Page_Where"/>
+    </select>
+
+</mapper>
