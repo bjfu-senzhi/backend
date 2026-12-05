@@ -371,8 +371,8 @@ components:
         status: {type: integer, enum: [0, 1]}
         viewCount: {type: integer}
         createdBy: {type: integer, format: int64, nullable: true}
-        createdAt: {type: string, format: date-time}
-        updatedAt: {type: string, format: date-time}
+        createdAt: {type: string}
+        updatedAt: {type: string, nullable: true}
         taxon: {$ref: '#/components/schemas/Taxon'}
         favoriteCount: {type: integer}
         favorited: {type: boolean}
@@ -400,10 +400,10 @@ components:
         latinName: {type: string, nullable: true}
         taxonRank: {type: string, enum: [KINGDOM, PHYLUM, CLASS, ORDER, FAMILY, GENUS]}
         rankLabel: {type: string, description: 界/门/纲/目/科/属}
-        treeLevel: {type: integer, description: 1-6}
-        sortNo: {type: integer}
+        treeLevel: {type: integer, nullable: true, description: 1-6}
+        sortNo: {type: integer, nullable: true}
         description: {type: string, nullable: true}
-        path: {type: string, example: 动物界 > 脊索动物门 > 哺乳纲 > 食肉目 > 猫科 > 豹属}
+        path: {type: string, nullable: true, example: 动物界 > 脊索动物门 > 哺乳纲 > 食肉目 > 猫科 > 豹属}
         speciesCount: {type: integer}
         children:
           type: array
