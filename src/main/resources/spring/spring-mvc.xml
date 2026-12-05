@@ -56,11 +56,13 @@
     <!-- 6. 子容器同步开启 AOP 代理：确保 M9 的 @AuditLog 切面打在 Controller 上也能生效 -->
     <aop:aspectj-autoproxy proxy-target-class="true"/>
 
-    <!-- 7. 权限拦截器挂载点（阶段 2 写完 AuthInterceptor 后取消注释即可生效） -->
+    <!-- 7. 权限拦截器挂载点（注入 UserQueryService 以实时校验账号状态与角色变更） -->
     <mvc:interceptors>
         <mvc:interceptor>
             <mvc:mapping path="/api/**"/>
-            <bean class="edu.bjfu.senzhi.backend.config.AuthInterceptor"/>
+            <bean class="edu.bjfu.senzhi.backend.config.AuthInterceptor">
+                <property name="userQueryService" ref="userQueryService"/>
+            </bean>
         </mvc:interceptor>
     </mvc:interceptors>
 
