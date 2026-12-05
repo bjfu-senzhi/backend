@@ -113,6 +113,9 @@ M8 不得直接注入 M7 Mapper，可使用以下公共接口：
 - Apifox 中的最终路径、字段命名是否与本实现一致；确认后应导出 OpenAPI 并同步前端类型。
 - M1 `UserQueryServiceImpl` 尚未把 M7 `org_member` 写入 `LoginUser.orgIds`，需要 M1 注入
   `OrgMembershipQueryService` 后完成会话级单位范围统一。
+- M1 `UserQueryService` 目前没有批量查询用户名/真实姓名的公共方法，因此成员列表、项目负责人和
+  任务执行人的名称字段暂为空；需 M1 增加批量用户摘要查询接口后再回填，M7 不直接联表读取
+  `sys_user`。
 - M8 需要确认最终使用 `TaskReadService`/`SurveySiteReadService`，并停止以前端传入点位数作为
   验收依据的临时方案。
 - 任务书要求“将作业人员加入项目”，当前六张 M7 表清单没有项目成员关系表；当前只校验执行人
