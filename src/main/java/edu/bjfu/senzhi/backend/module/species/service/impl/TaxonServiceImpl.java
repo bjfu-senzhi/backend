@@ -7,6 +7,7 @@ import edu.bjfu.senzhi.backend.module.species.entity.Taxon;
 import edu.bjfu.senzhi.backend.module.species.mapper.SpeciesMapper;
 import edu.bjfu.senzhi.backend.module.species.mapper.TaxonMapper;
 import edu.bjfu.senzhi.backend.module.species.service.TaxonService;
+import edu.bjfu.senzhi.backend.module.species.vo.SpeciesBriefVO;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayDeque;
@@ -42,7 +43,7 @@ public class TaxonServiceImpl implements TaxonService {
         Map<Long, Taxon> map = new HashMap<Long, Taxon>();
         for (Taxon t : all) {
             t.setChildren(new ArrayList<Taxon>());
-            t.setSpeciesList(new ArrayList<Species>());
+            t.setSpeciesList(new ArrayList<SpeciesBriefVO>());
             map.put(t.getId(), t);
         }
         List<Taxon> roots = new ArrayList<Taxon>();
@@ -64,7 +65,7 @@ public class TaxonServiceImpl implements TaxonService {
             }
             Taxon node = map.get(s.getTaxonId());
             if (node != null) {
-                node.getSpeciesList().add(s);
+                node.getSpeciesList().add(toBrief(s));
             }
             while (node != null) {
                 node.setSpeciesCount(node.getSpeciesCount() + 1);
@@ -147,6 +148,17 @@ public class TaxonServiceImpl implements TaxonService {
             node.setPath(getPath(id));
         }
         return node;
+    }
+
+    private SpeciesBriefVO toBrief(Species species) {
+        SpeciesBriefVO vo = new SpeciesBriefVO();
+        vo.setId(species.getId());
+        vo.setTaxonId(species.getTaxonId());
+        vo.setCnName(species.getCnName());
+        vo.setScientificName(species.getScientificName());
+        vo.setProtectedLevel(species.getProtectedLevel());
+        vo.setStatus(species.getStatus());
+        return vo;
     }
 
     private void fillPath(List<Taxon> all, Map<Long, Taxon> map) {

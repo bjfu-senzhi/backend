@@ -1,5 +1,7 @@
 package edu.bjfu.senzhi.backend.module.species.entity;
 
+import edu.bjfu.senzhi.backend.module.species.vo.SpeciesBriefVO;
+
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Date;
@@ -32,8 +34,8 @@ public class Taxon implements Serializable {
     private int speciesCount;
     /** 非表字段：完整分类路径 */
     private String path;
-    /** 非表字段：该「属」节点下的物种（第 7 级） */
-    private List<Species> speciesList = new ArrayList<Species>();
+    /** 非表字段：该「属」节点下的物种（第 7 级，只返回简要信息，避免大字段与 null） */
+    private List<SpeciesBriefVO> speciesList = new ArrayList<SpeciesBriefVO>();
 
     public String getRankLabel() {
         if ("KINGDOM".equals(taxonRank)) return "界";
@@ -157,11 +159,11 @@ public class Taxon implements Serializable {
         this.path = path;
     }
 
-    public List<Species> getSpeciesList() {
+    public List<SpeciesBriefVO> getSpeciesList() {
         return speciesList;
     }
 
-    public void setSpeciesList(List<Species> speciesList) {
+    public void setSpeciesList(List<SpeciesBriefVO> speciesList) {
         this.speciesList = speciesList;
     }
 }

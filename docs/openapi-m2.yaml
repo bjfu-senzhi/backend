@@ -330,10 +330,10 @@ components:
   schemas:
     Result:
       type: object
+      description: 统一响应外壳；data 的具体类型由各接口 allOf 的第二段定义
       properties:
         code: {type: integer, example: 200}
         message: {type: string, example: OK}
-        data: {nullable: true}
     SpeciesPage:
       type: object
       properties:
@@ -410,8 +410,17 @@ components:
           items: {$ref: '#/components/schemas/Taxon'}
         speciesList:
           type: array
-          description: 仅「属」节点返回其下物种
-          items: {$ref: '#/components/schemas/Species'}
+          description: 仅「属」节点返回其下物种（简要信息）
+          items: {$ref: '#/components/schemas/SpeciesBrief'}
+    SpeciesBrief:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        taxonId: {type: integer, format: int64}
+        cnName: {type: string}
+        scientificName: {type: string}
+        protectedLevel: {type: string, nullable: true}
+        status: {type: integer, enum: [0, 1]}
     SpeciesRevision:
       type: object
       properties:
