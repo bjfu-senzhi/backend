@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.species.mapper.TaxonMapper">
+
+    <resultMap id="TaxonMap" type="edu.bjfu.senzhi.backend.module.species.entity.Taxon">
+        <id column="id" property="id"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="name" property="name"/>
+        <result column="latin_name" property="latinName"/>
+        <result column="taxon_rank" property="taxonRank"/>
+        <result column="tree_level" property="treeLevel"/>
+        <result column="sort_no" property="sortNo"/>
+        <result column="description" property="description"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 一对多：一个分类节点下的直接下级节点 -->
+    <resultMap id="TaxonWithChildrenMap" type="edu.bjfu.senzhi.backend.module.species.entity.Taxon"
+               extends="TaxonMap">
+        <collection property="children" ofType="edu.bjfu.senzhi.backend.module.species.entity.Taxon"
+                    select="selectChildren" column="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, parent_id, name, latin_name, taxon_rank, tree_level, sort_no, description,
+        is_deleted, created_at, updated_at
+    </sql>
+
+    <select id="selectAll" resultMap="TaxonMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_taxon
+        WHERE is_deleted = 0
+        ORDER BY tree_level, sort_no, id
+    </select>
+
+    <select id="selectById" resultMap="TaxonMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_taxon
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectChildren" resultMap="TaxonMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_taxon
+        WHERE parent_id = #{parentId} AND is_deleted = 0
+        ORDER BY sort_no, id
+    </select>
+
+    <select id="selectByIdWithChildren" resultMap="TaxonWithChildrenMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bio_taxon
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+</mapper>
