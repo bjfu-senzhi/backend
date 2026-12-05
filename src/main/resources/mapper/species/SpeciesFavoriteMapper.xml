@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.species.mapper.SpeciesFavoriteMapper">
+
+    <!-- 多对多：用户 ↔ 物种，经 bio_species_favorite 关联 -->
+    <resultMap id="FavoriteSpeciesMap" type="edu.bjfu.senzhi.backend.module.species.entity.Species">
+        <id column="id" property="id"/>
+        <result column="taxon_id" property="taxonId"/>
+        <result column="cn_name" property="cnName"/>
+        <result column="scientific_name" property="scientificName"/>
+        <result column="habitat" property="habitat"/>
+        <result column="protected_level" property="protectedLevel"/>
+        <result column="status" property="status"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="created_at" property="createdAt"/>
+        <association property="taxon" javaType="edu.bjfu.senzhi.backend.module.species.entity.Taxon">
+            <id column="t_id" property="id"/>
+            <result column="t_name" property="name"/>
+            <result column="t_taxon_rank" property="taxonRank"/>
+        </association>
+    </resultMap>
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO bio_species_favorite (user_id, species_id)
+        VALUES (#{userId}, #{speciesId})
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM bio_species_favorite
+        WHERE user_id = #{userId} AND species_id = #{speciesId}
+    </delete>
+
+    <select id="exists" resultType="int">
+        SELECT COUNT(1) FROM bio_species_favorite
+        WHERE user_id = #{userId} AND species_id = #{speciesId}
+    </select>
+
+    <select id="countBySpecies" resultType="int">
+        SELECT COUNT(1) FROM bio_species_favorite WHERE species_id = #{speciesId}
+    </select>
+
+    <select id="selectByUser" resultMap="FavoriteSpeciesMap">
+        SELECT s.id, s.taxon_id, s.cn_name, s.scientific_name, s.habitat,
+               s.protected_level, s.status, s.view_count, s.created_at,
+               t.id AS t_id, t.name AS t_name, t.taxon_rank AS t_taxon_rank
+        FROM bio_species_favorite f
+        JOIN bio_species s ON s.id = f.species_id AND s.is_deleted = 0
+        LEFT JOIN bio_taxon t ON t.id = s.taxon_id
+        WHERE f.user_id = #{userId}
+        ORDER BY f.created_at DESC
+    </select>
+</mapper>
