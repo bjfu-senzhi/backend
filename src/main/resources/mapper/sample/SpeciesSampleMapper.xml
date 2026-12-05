@@ -68,7 +68,7 @@
     </select>
 
     <select id="countPage" resultType="long">
-        SELECT COUNT(1)
+        SELECT COUNT(DISTINCT s.id)
         FROM bio_species_sample s
         <include refid="Page_Where"/>
     </select>
@@ -80,20 +80,20 @@
     </update>
 
     <select id="countAll" resultType="long">
-        SELECT COUNT(1) FROM bio_species_sample WHERE is_deleted = 0
+        SELECT COUNT(DISTINCT id) FROM bio_species_sample WHERE is_deleted = 0
     </select>
 
     <select id="countPending" resultType="long">
-        SELECT COUNT(1) FROM bio_species_sample WHERE is_deleted = 0 AND species_id IS NULL
+        SELECT COUNT(DISTINCT id) FROM bio_species_sample WHERE is_deleted = 0 AND species_id IS NULL
     </select>
 
     <select id="countByType" resultType="long">
-        SELECT COUNT(1) FROM bio_species_sample
+        SELECT COUNT(DISTINCT id) FROM bio_species_sample
         WHERE is_deleted = 0 AND sample_type = #{sampleType}
     </select>
 
     <select id="countGroupBySpeciesAndType" resultType="java.util.LinkedHashMap">
-        SELECT species_id AS speciesId, sample_type AS sampleType, COUNT(1) AS cnt
+        SELECT species_id AS speciesId, sample_type AS sampleType, COUNT(DISTINCT id) AS cnt
         FROM bio_species_sample
         WHERE is_deleted = 0
         GROUP BY species_id, sample_type
