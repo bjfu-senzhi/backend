@@ -15,7 +15,8 @@
 | 模拟标识 | 识别引擎默认 `MOCK`，返回 `mockFlag=1` 与 `engine=MOCK`，前端必须显著标注“模拟结果”。 |
 | 权限 | 普通用户仅能读写本人任务/样本；`SUPER_ADMIN`、`SYS_ADMIN` 可查看与删除全部。 |
 | 删除 | 全部为逻辑删除（`is_deleted=1`），拒绝物理级联删除。 |
-| 统计口径 | 只计 `is_deleted=0`；一份媒体按一条样本计数；按有效物种 ID 去重。 |
+| 统计口径 | 只计 `is_deleted=0`；一份媒体按一条样本计数；统计一律 `COUNT(DISTINCT 有效 ID)` 去重，逻辑删除不计入。 |
+| 异常输出 | 业务异常与参数校验异常统一由 M1 `GlobalExceptionHandler` 输出 `{ code, message, data:null }`，M4 不再自带 `@RestControllerAdvice`。 |
 
 ## 2. 枚举
 
