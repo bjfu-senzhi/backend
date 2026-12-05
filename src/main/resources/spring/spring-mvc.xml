@@ -57,13 +57,11 @@
     <aop:aspectj-autoproxy proxy-target-class="true"/>
 
     <!-- 7. 权限拦截器挂载点（阶段 2 写完 AuthInterceptor 后取消注释即可生效） -->
-    <!--
     <mvc:interceptors>
         <mvc:interceptor>
             <mvc:mapping path="/api/**"/>
             <bean class="edu.bjfu.senzhi.backend.config.AuthInterceptor"/>
         </mvc:interceptor>
     </mvc:interceptors>
-    -->
 
 </beans>
