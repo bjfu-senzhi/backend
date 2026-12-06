@@ -6,6 +6,7 @@ import edu.bjfu.senzhi.backend.common.security.AuthContext;
 import edu.bjfu.senzhi.backend.common.security.LoginUser;
 import edu.bjfu.senzhi.backend.common.security.RequireLogin;
 import edu.bjfu.senzhi.backend.common.security.RoleCode;
+import edu.bjfu.senzhi.backend.common.security.RequireRoles;
 import edu.bjfu.senzhi.backend.module.fieldexec.dto.AcceptanceQuery;
 import edu.bjfu.senzhi.backend.module.fieldexec.dto.AcceptanceReviewRequest;
 import edu.bjfu.senzhi.backend.module.fieldexec.dto.AcceptanceSubmitRequest;
@@ -40,32 +41,32 @@ public class AcceptanceController {
     }
 
     /** 管理者审核（通过/退回需补正/驳回）。 */
+    @RequireRoles(RoleCode.ORG_ADMIN)
     @PostMapping("/{id}/review")
-    public Result<AcceptanceVO> review(@PathVariable Long id,
+    public Result<AcceptanceVO> review(@PathVariable("id") Long id,
                                        @Valid @RequestBody AcceptanceReviewRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("审核完成", acceptanceService.review(id, request, user.getUserId()));
     }
 
+    @RequireRoles(RoleCode.ORG_ADMIN)
+    @PostMapping("/tasks/{taskId}/exceptions/{id}")
+    public Result<Void> resolveException(@PathVariable("taskId") long taskId, @PathVariable("id") long id,
+                                         @RequestBody AcceptanceReviewRequest request) {
+        acceptanceService.resolveException(taskId, id, request);
+        return Result.ok();
+    }
+
     /** 分页列表。 */
     @GetMapping
     public Result<PageResult<AcceptanceVO>> page(@Valid AcceptanceQuery query) {
-        LoginUser user = AuthContext.requireLoginUser();
-        boolean admin = isAdmin(user);
-        Long unitId = user.getOrgIds().isEmpty() ? null : user.getOrgIds().iterator().next();
-        return Result.ok(acceptanceService.page(query, unitId, admin));
+        return Result.ok(acceptanceService.page(query));
     }
 
     /** 详情。 */
     @GetMapping("/{id}")
-    public Result<AcceptanceVO> detail(@PathVariable Long id) {
-        LoginUser user = AuthContext.requireLoginUser();
-        boolean admin = isAdmin(user);
-        Long unitId = user.getOrgIds().isEmpty() ? null : user.getOrgIds().iterator().next();
-        return Result.ok(acceptanceService.detail(id, unitId, admin));
+    public Result<AcceptanceVO> detail(@PathVariable("id") Long id) {
+        return Result.ok(acceptanceService.detail(id));
     }
 
-    private boolean isAdmin(LoginUser user) {
-        return user.isSuperAdmin() || user.hasRole(RoleCode.SYS_ADMIN) || user.hasRole(RoleCode.ORG_ADMIN);
-    }
 }
