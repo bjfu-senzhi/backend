@@ -75,6 +75,8 @@
 | GET | `/api/field/tasks/{id}` | 任务详情，含计划点 |
 | PUT | `/api/field/tasks/{id}` | 修改未发布草稿 |
 | POST | `/api/field/tasks/{id}/publish` | 服务端复核并锁定 `snapshot_version`、`plan_json` |
+| POST | `/api/field/tasks/{id}/reassign` | 重新分派待接收/待开始任务，必须填写原因 |
+| POST | `/api/field/tasks/{id}/cancel` | 取消草稿、待接收或待开始任务，必须填写原因 |
 | DELETE | `/api/field/tasks/{id}` | 只允许删除未发布草稿 |
 | POST | `/api/field/tasks/batch-delete` | 批量删除，返回成功/失败明细 |
 
@@ -94,6 +96,13 @@
 - 任务范围、无人机普查区域、起降点、样线和计划点不得越出所选作业区/分区；
 - 地面任务至少 1 个坐标计划点；无人机任务须有普查区域、起降点和计划样线；
 - 发布后计划不可直接修改，`plan_json` 保存区域版本、任务要求与点位快照。
+- 发布、重新分派和取消会通过 M5 `NotificationService` 生成真实站内通知。
+
+重新分派请求：`executorId`、`reason`。新执行人员必须属于该单位且为有效成员；
+重新分派后任务回到 `PENDING_ACCEPT`，待新执行人员确认。
+
+取消请求：`reason`。只有 `DRAFT`、`PENDING_ACCEPT`、`PENDING_START` 状态可取消；
+进入现场执行后的任务必须走成果验收/补正流程，不能直接取消。
 
 任务状态：`DRAFT`、`PENDING_ACCEPT`、`PENDING_START`、`IN_PROGRESS`、
 `PENDING_ACCEPTANCE`、`COMPLETED`、`NEED_FIX`、`CANCELLED`。

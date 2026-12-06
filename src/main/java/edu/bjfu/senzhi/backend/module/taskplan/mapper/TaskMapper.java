@@ -39,6 +39,11 @@ public interface TaskMapper {
                 @Param("planJson") String planJson,
                 @Param("publisherId") Long publisherId);
 
+    int reassign(@Param("id") Long id,
+                 @Param("executorId") Long executorId);
+
+    int cancel(@Param("id") Long id, @Param("reason") String reason);
+
     int markDeleted(@Param("id") Long id);
 
     long countRelatedSites(@Param("id") Long id);

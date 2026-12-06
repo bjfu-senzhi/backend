@@ -9,6 +9,8 @@ import edu.bjfu.senzhi.backend.common.security.RequireRoles;
 import edu.bjfu.senzhi.backend.common.security.RoleCode;
 import edu.bjfu.senzhi.backend.module.org.service.OrgAccessService;
 import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskQuery;
+import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskCancelRequest;
+import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskReassignRequest;
 import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskSaveRequest;
 import edu.bjfu.senzhi.backend.module.taskplan.service.TaskPlanService;
 import edu.bjfu.senzhi.backend.module.taskplan.vo.TaskPlanVO;
@@ -67,6 +69,22 @@ public class TaskPlanController {
     public Result<TaskPlanVO> publish(@PathVariable Long id) {
         return Result.ok("任务发布成功，计划已锁定",
                 taskPlanService.publish(id, accessService.requireCurrent()));
+    }
+
+    @PostMapping("/{id}/reassign")
+    @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    public Result<TaskPlanVO> reassign(@PathVariable Long id,
+                                       @Valid @RequestBody TaskReassignRequest request) {
+        return Result.ok("任务重新分派成功",
+                taskPlanService.reassign(id, request, accessService.requireCurrent()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    public Result<TaskPlanVO> cancel(@PathVariable Long id,
+                                     @Valid @RequestBody TaskCancelRequest request) {
+        return Result.ok("任务已取消",
+                taskPlanService.cancel(id, request.getReason(), accessService.requireCurrent()));
     }
 
     @DeleteMapping("/{id}")

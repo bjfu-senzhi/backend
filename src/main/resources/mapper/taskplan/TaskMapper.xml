@@ -203,6 +203,22 @@
           AND status = 'DRAFT' AND snapshot_version IS NULL
     </update>
 
+    <update id="reassign">
+        UPDATE field_task
+        SET executor_id = #{executorId},
+            status = 'PENDING_ACCEPT'
+        WHERE id = #{id} AND is_deleted = 0
+          AND status IN ('PENDING_ACCEPT', 'PENDING_START')
+    </update>
+
+    <update id="cancel">
+        UPDATE field_task
+        SET status = 'CANCELLED',
+            cancel_reason = #{reason}
+        WHERE id = #{id} AND is_deleted = 0
+          AND status IN ('DRAFT', 'PENDING_ACCEPT', 'PENDING_START')
+    </update>
+
     <update id="markDeleted">
         UPDATE field_task
         SET is_deleted = 1

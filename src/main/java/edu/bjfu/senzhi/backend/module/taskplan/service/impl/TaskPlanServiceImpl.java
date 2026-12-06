@@ -11,7 +11,9 @@ import edu.bjfu.senzhi.backend.module.org.entity.FieldProject;
 import edu.bjfu.senzhi.backend.module.org.mapper.OrgMemberMapper;
 import edu.bjfu.senzhi.backend.module.org.mapper.ProjectMapper;
 import edu.bjfu.senzhi.backend.module.org.service.OrgAccessScope;
+import edu.bjfu.senzhi.backend.module.notification.service.NotificationService;
 import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskQuery;
+import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskReassignRequest;
 import edu.bjfu.senzhi.backend.module.taskplan.dto.TaskSaveRequest;
 import edu.bjfu.senzhi.backend.module.taskplan.entity.FieldTask;
 import edu.bjfu.senzhi.backend.module.taskplan.entity.SurveySite;
@@ -49,17 +51,20 @@ public class TaskPlanServiceImpl implements TaskPlanService {
     private final ProjectMapper projectMapper;
     private final WorkAreaMapper areaMapper;
     private final OrgMemberMapper memberMapper;
+    private final NotificationService notificationService;
 
     public TaskPlanServiceImpl(TaskMapper taskMapper,
                                SurveySiteMapper siteMapper,
                                ProjectMapper projectMapper,
                                WorkAreaMapper areaMapper,
-                               OrgMemberMapper memberMapper) {
+                               OrgMemberMapper memberMapper,
+                               NotificationService notificationService) {
         this.taskMapper = taskMapper;
         this.siteMapper = siteMapper;
         this.projectMapper = projectMapper;
         this.areaMapper = areaMapper;
         this.memberMapper = memberMapper;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -153,6 +158,67 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (taskMapper.publish(id, version, planJson, scope.getUserId()) == 0) {
             throw new BizException(ErrorCode.CONFLICT, "任务已被发布或状态发生变化");
         }
+        notifyTask(task.getExecutorId(), "新任务已发布",
+                "任务“" + task.getName() + "”（" + task.getTaskNo()
+                        + "）已发布，请查看计划并确认接收。", id);
+        return detail(id, scope);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TaskPlanVO reassign(Long id, TaskReassignRequest request, OrgAccessScope scope) {
+        FieldTask task = taskMapper.selectById(id);
+        if (task == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
+        }
+        requireManage(task.getOrgId(), scope);
+        if (!"PENDING_ACCEPT".equals(task.getStatus())
+                && !"PENDING_START".equals(task.getStatus())) {
+            throw new BizException(ErrorCode.CONFLICT, "只有待接收或待开始的任务可以重新分派");
+        }
+        if (request == null || request.getExecutorId() == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "新执行人员不能为空");
+        }
+        if (request.getExecutorId().equals(task.getExecutorId())) {
+            throw new BizException(ErrorCode.CONFLICT, "新执行人员与当前执行人员相同");
+        }
+        String reason = requiredReason(request.getReason(), "重新分派原因");
+        validateMember(task.getOrgId(), request.getExecutorId(), "新执行人员");
+        Long previousExecutorId = task.getExecutorId();
+        if (taskMapper.reassign(id, request.getExecutorId()) == 0) {
+            throw new BizException(ErrorCode.CONFLICT, "任务状态已变化，请刷新后重试");
+        }
+        if (previousExecutorId != null) {
+            notifyTask(previousExecutorId, "任务已重新分派",
+                    "任务“" + task.getName() + "”已改派给其他人员。原因：" + reason, id);
+        }
+        notifyTask(request.getExecutorId(), "收到新任务",
+                "任务“" + task.getName() + "”（" + task.getTaskNo()
+                        + "）已分派给你，请确认接收。原因：" + reason, id);
+        return detail(id, scope);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TaskPlanVO cancel(Long id, String reason, OrgAccessScope scope) {
+        FieldTask task = taskMapper.selectById(id);
+        if (task == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
+        }
+        requireManage(task.getOrgId(), scope);
+        if (!"DRAFT".equals(task.getStatus())
+                && !"PENDING_ACCEPT".equals(task.getStatus())
+                && !"PENDING_START".equals(task.getStatus())) {
+            throw new BizException(ErrorCode.CONFLICT,
+                    "只有草稿、待接收或待开始的任务可以取消");
+        }
+        String safeReason = requiredReason(reason, "取消原因");
+        if (taskMapper.cancel(id, safeReason) == 0) {
+            throw new BizException(ErrorCode.CONFLICT, "任务状态已变化，请刷新后重试");
+        }
+        notifyTask(task.getExecutorId(), "任务已取消",
+                "任务“" + task.getName() + "”（" + task.getTaskNo()
+                        + "）已取消。原因：" + safeReason, id);
         return detail(id, scope);
     }
 
@@ -601,6 +667,25 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (userId != null && memberMapper.selectActiveByOrgAndUser(orgId, userId) == null) {
             throw new BizException(ErrorCode.BAD_REQUEST, label + "必须属于该单位的有效成员");
         }
+    }
+
+    private String requiredReason(String reason, String label) {
+        if (reason == null || reason.trim().isEmpty()) {
+            throw new BizException(ErrorCode.BAD_REQUEST, label + "不能为空");
+        }
+        String value = reason.trim();
+        if (value.length() > 500) {
+            throw new BizException(ErrorCode.BAD_REQUEST, label + "不能超过500个字符");
+        }
+        return value;
+    }
+
+    private void notifyTask(Long recipientId, String title, String content, Long taskId) {
+        if (recipientId == null) {
+            return;
+        }
+        notificationService.send(recipientId, "FIELD_TASK", title, content,
+                "FIELD_TASK", taskId, "#/field/tasks/" + taskId);
     }
 
     private void requireTaskRead(TaskPlanVO task, OrgAccessScope scope) {
