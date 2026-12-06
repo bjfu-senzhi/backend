@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.community.mapper.CommunityReportMapper">
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.community.entity.CommunityReport"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cms_report
+            (reporter_id, target_type, target_id, reason, status)
+        VALUES
+            (#{reporterId}, #{targetType}, #{targetId}, #{reason}, #{status})
+    </insert>
+
+    <sql id="Raw_Columns">
+        r.id, r.reporter_id, reporter.real_name AS reporter_name,
+        r.target_type, r.target_id, r.reason, r.status,
+        r.handler_id, handler.real_name AS handler_name, r.handle_note,
+        r.handled_at, r.is_deleted, r.created_at, r.updated_at,
+        CASE r.target_type
+            WHEN 'POST' THEN (SELECT p.title FROM cms_post p WHERE p.id = r.target_id)
+            WHEN 'COMMENT' THEN (SELECT c.content FROM cms_comment c WHERE c.id = r.target_id)
+            ELSE NULL
+        END AS target_title
+    </sql>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityReport">
+        SELECT <include refid="Raw_Columns"/>
+        FROM cms_report r
+        JOIN sys_user reporter ON reporter.id = r.reporter_id
+        LEFT JOIN sys_user handler ON handler.id = r.handler_id
+        WHERE r.id = #{id} AND r.is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityReport">
+        SELECT id, reporter_id, target_type, target_id, reason, status, handler_id,
+               handle_note, handled_at, is_deleted, created_at, updated_at
+        FROM cms_report
+        WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="countPendingByReporterTarget" resultType="long">
+        SELECT COUNT(1) FROM cms_report
+        WHERE reporter_id = #{reporterId} AND target_type = #{targetType}
+          AND target_id = #{targetId} AND status = 'PENDING' AND is_deleted = 0
+    </select>
+
+    <sql id="Page_Where">
+        <where>
+            r.is_deleted = 0
+            <if test="q.status != null and q.status != ''">AND r.status = #{q.status}</if>
+            <if test="q.targetType != null and q.targetType != ''">AND r.target_type = #{q.targetType}</if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (r.reason LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR reporter.real_name LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityReport">
+        SELECT <include refid="Raw_Columns"/>
+        FROM cms_report r
+        JOIN sys_user reporter ON reporter.id = r.reporter_id
+        LEFT JOIN sys_user handler ON handler.id = r.handler_id
+        <include refid="Page_Where"/>
+        ORDER BY CASE WHEN r.status = 'PENDING' THEN 0 ELSE 1 END, r.created_at DESC, r.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM cms_report r JOIN sys_user reporter ON reporter.id = r.reporter_id
+        <include refid="Page_Where"/>
+    </select>
+
+    <update id="updateHandle">
+        UPDATE cms_report
+        SET status = #{status}, handler_id = #{handlerId}, handle_note = #{note},
+            handled_at = #{handledAt}, updated_at = NOW()
+        WHERE id = #{id} AND status = 'PENDING' AND is_deleted = 0
+    </update>
+</mapper>
