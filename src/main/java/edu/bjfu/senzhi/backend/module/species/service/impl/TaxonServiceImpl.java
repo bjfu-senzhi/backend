@@ -146,6 +146,10 @@ public class TaxonServiceImpl implements TaxonService {
         Taxon node = taxonMapper.selectByIdWithChildren(id);
         if (node != null) {
             node.setPath(getPath(id));
+            // 子节点由嵌套 select 加载，不会自动带 path，这里补齐，避免前端拿到 null
+            for (Taxon child : node.getChildren()) {
+                child.setPath(getPath(child.getId()));
+            }
         }
         return node;
     }
