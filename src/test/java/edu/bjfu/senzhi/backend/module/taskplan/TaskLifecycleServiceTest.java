@@ -2,6 +2,7 @@ package edu.bjfu.senzhi.backend.module.taskplan;
 
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
+import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.module.notification.dto.NotificationQuery;
 import edu.bjfu.senzhi.backend.module.notification.entity.Notification;
 import edu.bjfu.senzhi.backend.module.notification.service.NotificationService;
@@ -23,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TaskLifecycleServiceTest {
@@ -51,6 +53,21 @@ class TaskLifecycleServiceTest {
 
         assertEquals(1, notifications.messages.size());
         assertTrue(notifications.messages.get(0).contains("天气不适合"));
+    }
+
+    @Test
+    void invalidLifecycleOperationsDoNotSendNotifications() {
+        CapturingNotification notifications = new CapturingNotification();
+        TaskPlanServiceImpl service = service(task("PENDING_START", 4L), notifications);
+        TaskReassignRequest sameExecutor = new TaskReassignRequest();
+        sameExecutor.setExecutorId(4L);
+        sameExecutor.setReason("重复分派");
+
+        assertThrows(BizException.class,
+                () -> service.reassign(401L, sameExecutor, scope()));
+        assertThrows(BizException.class,
+                () -> service.cancel(401L, " ", scope()));
+        assertTrue(notifications.messages.isEmpty());
     }
 
     private TaskPlanServiceImpl service(FieldTask task, NotificationService notifications) {
