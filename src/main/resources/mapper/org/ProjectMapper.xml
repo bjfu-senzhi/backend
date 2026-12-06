@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.org.mapper.ProjectMapper">
+
+    <resultMap id="ProjectResultMap" type="edu.bjfu.senzhi.backend.module.org.entity.FieldProject">
+        <id column="id" property="id"/>
+        <result column="org_id" property="orgId"/>
+        <result column="name" property="name"/>
+        <result column="leader_id" property="leaderId"/>
+        <result column="start_at" property="startAt"/>
+        <result column="end_at" property="endAt"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="PageWhere">
+        <where>
+            p.is_deleted = 0
+            <if test="!global">
+                <choose>
+                    <when test="orgIds != null and orgIds.size() > 0">
+                        AND p.org_id IN
+                        <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                            #{orgId}
+                        </foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <if test="q.orgId != null">
+                AND p.org_id = #{q.orgId}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND p.name LIKE CONCAT('%', #{q.keyword}, '%')
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND p.status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.org.vo.ProjectVO">
+        SELECT p.id, p.org_id, o.name AS org_name, p.name, p.leader_id,
+               p.start_at, p.end_at, p.description, p.status, p.created_at,
+               (SELECT COUNT(1) FROM field_work_area a
+                 WHERE a.project_id = p.id AND a.is_deleted = 0) AS area_count,
+               (SELECT COUNT(1) FROM field_task t
+                 WHERE t.project_id = p.id AND t.is_deleted = 0) AS task_count
+        FROM field_project p
+        INNER JOIN org_organization o ON o.id = p.org_id AND o.is_deleted = 0
+        <include refid="PageWhere"/>
+        ORDER BY p.id ASC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_project p
+        <include refid="PageWhere"/>
+    </select>
+
+    <select id="selectDetail" resultType="edu.bjfu.senzhi.backend.module.org.vo.ProjectVO">
+        SELECT p.id, p.org_id, o.name AS org_name, p.name, p.leader_id,
+               p.start_at, p.end_at, p.description, p.status, p.created_at,
+               (SELECT COUNT(1) FROM field_work_area a
+                 WHERE a.project_id = p.id AND a.is_deleted = 0) AS area_count,
+               (SELECT COUNT(1) FROM field_task t
+                 WHERE t.project_id = p.id AND t.is_deleted = 0) AS task_count
+        FROM field_project p
+        INNER JOIN org_organization o ON o.id = p.org_id AND o.is_deleted = 0
+        WHERE p.id = #{id} AND p.is_deleted = 0
+    </select>
+
+    <select id="selectById" resultMap="ProjectResultMap">
+        SELECT id, org_id, name, leader_id, start_at, end_at, description,
+               status, is_deleted, created_at, updated_at
+        FROM field_project
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.org.entity.FieldProject"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO field_project
+            (org_id, name, leader_id, start_at, end_at, description, status, is_deleted)
+        VALUES
+            (#{orgId}, #{name}, #{leaderId}, #{startAt}, #{endAt},
+             #{description}, #{status}, 0)
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.org.entity.FieldProject">
+        UPDATE field_project
+        SET org_id = #{orgId}, name = #{name}, leader_id = #{leaderId},
+            start_at = #{startAt}, end_at = #{endAt},
+            description = #{description}, status = #{status}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="markDeleted">
+        UPDATE field_project
+        SET is_deleted = 1, status = 'ARCHIVED'
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="countRelatedAreas" resultType="long">
+        SELECT COUNT(1) FROM field_work_area
+        WHERE project_id = #{projectId}
+    </select>
+
+    <select id="countRelatedTasks" resultType="long">
+        SELECT COUNT(1) FROM field_task
+        WHERE project_id = #{projectId}
+    </select>
+</mapper>
