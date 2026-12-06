@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.community.mapper.ContentReviewMapper">
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.community.entity.ContentReview"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cms_content_review
+            (target_type, target_id, action, before_status, after_status, reason, operator_id)
+        VALUES
+            (#{targetType}, #{targetId}, #{action}, #{beforeStatus}, #{afterStatus},
+             #{reason}, #{operatorId})
+    </insert>
+
+    <sql id="Page_Where">
+        <where>
+            <if test="q.targetType != null and q.targetType != ''">r.target_type = #{q.targetType}</if>
+            <if test="q.action != null and q.action != ''">AND r.action = #{q.action}</if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (r.reason LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR op.real_name LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.community.entity.ContentReview">
+        SELECT r.id, r.target_type, r.target_id, r.action, r.before_status, r.after_status,
+               r.reason, r.operator_id, op.real_name AS operator_name, r.created_at,
+               CASE r.target_type
+                   WHEN 'POST' THEN (SELECT p.title FROM cms_post p WHERE p.id = r.target_id)
+                   WHEN 'COMMENT' THEN (SELECT c.content FROM cms_comment c WHERE c.id = r.target_id)
+                   WHEN 'REPORT' THEN (SELECT rep.reason FROM cms_report rep WHERE rep.id = r.target_id)
+                   ELSE NULL
+               END AS target_title
+        FROM cms_content_review r JOIN sys_user op ON op.id = r.operator_id
+        <include refid="Page_Where"/>
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM cms_content_review r JOIN sys_user op ON op.id = r.operator_id
+        <include refid="Page_Where"/>
+    </select>
+</mapper>

@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.community.mapper.CommunityPostMapper">
+
+    <sql id="Raw_Columns">
+        p.id, p.author_id, u.real_name AS author_name, p.category, p.title, p.content,
+        p.cover_file_id, p.related_observation_id, p.status,
+        p.published_title, p.published_content, p.published_cover_file_id,
+        p.published_at, p.review_note, p.is_deleted, p.created_at, p.updated_at,
+        (SELECT COUNT(1) FROM cms_comment c
+          WHERE c.post_id = p.id AND c.status = 'VISIBLE' AND c.is_deleted = 0) AS comment_count,
+        (SELECT COUNT(1) FROM cms_post_like l
+          WHERE l.post_id = p.id AND l.is_deleted = 0) AS like_count
+    </sql>
+
+    <sql id="Public_Columns">
+        p.id, p.author_id, u.real_name AS author_name, p.category,
+        COALESCE(p.published_title, p.title) AS title,
+        COALESCE(p.published_content, p.content) AS content,
+        COALESCE(p.published_cover_file_id, p.cover_file_id) AS cover_file_id,
+        p.related_observation_id, 'PUBLISHED' AS status,
+        p.published_title, p.published_content, p.published_cover_file_id,
+        p.published_at, p.review_note, p.is_deleted, p.created_at, p.updated_at,
+        (SELECT COUNT(1) FROM cms_comment c
+          WHERE c.post_id = p.id AND c.status = 'VISIBLE' AND c.is_deleted = 0) AS comment_count,
+        (SELECT COUNT(1) FROM cms_post_like l
+          WHERE l.post_id = p.id AND l.is_deleted = 0) AS like_count,
+        <choose>
+            <when test="currentUserId != null">
+                EXISTS(SELECT 1 FROM cms_post_like mine
+                       WHERE mine.post_id = p.id AND mine.user_id = #{currentUserId}
+                         AND mine.is_deleted = 0) AS liked
+            </when>
+            <otherwise>0 AS liked</otherwise>
+        </choose>
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cms_post
+            (author_id, category, title, content, cover_file_id, related_observation_id, status)
+        VALUES
+            (#{authorId}, #{category}, #{title}, #{content}, #{coverFileId},
+             #{relatedObservationId}, #{status})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT <include refid="Raw_Columns"/>
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        WHERE p.id = #{id} AND p.is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT p.id, p.author_id, p.category, p.title, p.content, p.cover_file_id,
+               p.related_observation_id, p.status, p.published_title, p.published_content,
+               p.published_cover_file_id, p.published_at, p.review_note, p.is_deleted,
+               p.created_at, p.updated_at
+        FROM cms_post p
+        WHERE p.id = #{id} AND p.is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectPublicById" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT <include refid="Public_Columns"/>
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        WHERE p.id = #{id} AND p.is_deleted = 0
+          AND p.published_at IS NOT NULL AND p.status != 'TAKEN_DOWN'
+    </select>
+
+    <sql id="Public_Where">
+        <where>
+            p.is_deleted = 0 AND p.published_at IS NOT NULL AND p.status != 'TAKEN_DOWN'
+            <if test="q.category != null and q.category != ''">
+                AND p.category = #{q.category}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (COALESCE(p.published_title, p.title) LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR COALESCE(p.published_content, p.content) LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPublicPage" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT <include refid="Public_Columns"/>
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        <include refid="Public_Where"/>
+        ORDER BY p.published_at DESC, p.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPublicPage" resultType="long">
+        SELECT COUNT(1) FROM cms_post p
+        <include refid="Public_Where"/>
+    </select>
+
+    <sql id="Mine_Where">
+        <where>
+            p.author_id = #{userId} AND p.is_deleted = 0
+            <if test="q.status != null and q.status != ''">
+                AND p.status = #{q.status}
+            </if>
+            <if test="q.category != null and q.category != ''">
+                AND p.category = #{q.category}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (p.title LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR p.content LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectMinePage" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT <include refid="Raw_Columns"/>
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        <include refid="Mine_Where"/>
+        ORDER BY p.updated_at DESC, p.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countMinePage" resultType="long">
+        SELECT COUNT(1) FROM cms_post p
+        <include refid="Mine_Where"/>
+    </select>
+
+    <sql id="Admin_Where">
+        <where>
+            p.is_deleted = 0
+            <if test="q.status != null and q.status != ''">
+                AND p.status = #{q.status}
+            </if>
+            <if test="q.category != null and q.category != ''">
+                AND p.category = #{q.category}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (p.title LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR p.content LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectAdminPage" resultType="edu.bjfu.senzhi.backend.module.community.entity.CommunityPost">
+        SELECT <include refid="Raw_Columns"/>
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        <include refid="Admin_Where"/>
+        ORDER BY p.updated_at DESC, p.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countAdminPage" resultType="long">
+        SELECT COUNT(1)
+        FROM cms_post p JOIN sys_user u ON u.id = p.author_id
+        <include refid="Admin_Where"/>
+    </select>
+
+    <update id="updateWork">
+        UPDATE cms_post
+        SET category = #{p.category},
+            title = #{p.title},
+            content = #{p.content},
+            cover_file_id = #{p.coverFileId},
+            related_observation_id = #{p.relatedObservationId},
+            status = CASE
+                WHEN status = 'PUBLISHED' THEN 'PENDING'
+                WHEN status = 'DRAFT' THEN 'DRAFT'
+                WHEN status = 'RETURNED' THEN 'RETURNED'
+                ELSE status
+            END,
+            review_note = CASE WHEN status = 'PUBLISHED' THEN NULL ELSE review_note END,
+            updated_at = NOW()
+        WHERE id = #{p.id} AND author_id = #{userId} AND is_deleted = 0
+          AND status IN ('DRAFT', 'RETURNED', 'PUBLISHED')
+    </update>
+
+    <update id="submit">
+        UPDATE cms_post
+        SET status = 'PENDING', review_note = NULL, updated_at = NOW()
+        WHERE id = #{id} AND author_id = #{userId} AND is_deleted = 0
+          AND status IN ('DRAFT', 'RETURNED')
+    </update>
+
+    <update id="publish">
+        UPDATE cms_post
+        SET published_title = title,
+            published_content = content,
+            published_cover_file_id = cover_file_id,
+            published_at = COALESCE(published_at, NOW()),
+            status = 'PUBLISHED',
+            review_note = NULL,
+            updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0 AND status = 'PENDING'
+    </update>
+
+    <update id="updateStatus">
+        UPDATE cms_post
+        SET status = #{status}, review_note = #{reviewNote}, updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="markDeleted">
+        UPDATE cms_post
+        SET is_deleted = 1, updated_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+        <if test="!admin">AND author_id = #{userId}</if>
+    </update>
+</mapper>
