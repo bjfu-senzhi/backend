@@ -69,7 +69,11 @@ public class IdentifyTaskRunner {
 
         RecognitionEngine engine = engines.get(task.getEngine());
         LocalDateTime startedAt = LocalDateTime.now();
-        taskMapper.markProcessing(taskId, startedAt);
+        // 条件更新抢占任务：并发或重复调度时只有一个执行者能从 PENDING 进入 PROCESSING
+        if (taskMapper.markProcessing(taskId, startedAt) == 0) {
+            log.info("识别任务 {} 已被其他线程抢占，跳过本次执行", taskId);
+            return;
+        }
 
         if (engine == null) {
             taskMapper.markFinished(taskId, IdentifyStatus.FAILED.getCode(), LocalDateTime.now(),

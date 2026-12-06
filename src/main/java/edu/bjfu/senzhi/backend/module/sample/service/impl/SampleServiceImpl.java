@@ -5,6 +5,10 @@ import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
+import edu.bjfu.senzhi.backend.module.identify.dto.IdentifyTaskSnapshot;
+import edu.bjfu.senzhi.backend.module.identify.enums.IdentifyStatus;
+import edu.bjfu.senzhi.backend.module.identify.enums.IdentifyType;
+import edu.bjfu.senzhi.backend.module.identify.service.IdentifyTaskLookupService;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleCreateRequest;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleQuery;
 import edu.bjfu.senzhi.backend.module.sample.dto.SampleWriteCommand;
@@ -17,6 +21,8 @@ import edu.bjfu.senzhi.backend.module.sample.service.SampleWriteService;
 import edu.bjfu.senzhi.backend.module.sample.vo.SampleStatsVO;
 import edu.bjfu.senzhi.backend.module.sample.vo.SampleVO;
 import edu.bjfu.senzhi.backend.module.sample.vo.SpeciesSampleStatVO;
+import edu.bjfu.senzhi.backend.module.species.service.SpeciesReadService;
+import edu.bjfu.senzhi.backend.module.species.vo.SpeciesBriefVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -43,8 +49,16 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
 
     private final SpeciesSampleMapper sampleMapper;
 
-    public SampleServiceImpl(SpeciesSampleMapper sampleMapper) {
+    private final IdentifyTaskLookupService identifyTaskLookup;
+
+    private final SpeciesReadService speciesReadService;
+
+    public SampleServiceImpl(SpeciesSampleMapper sampleMapper,
+                             IdentifyTaskLookupService identifyTaskLookup,
+                             SpeciesReadService speciesReadService) {
         this.sampleMapper = sampleMapper;
+        this.identifyTaskLookup = identifyTaskLookup;
+        this.speciesReadService = speciesReadService;
     }
 
     @Override
@@ -64,11 +78,13 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         if (source == SampleSource.OBSERVATION && request.getObservationId() == null) {
             throw new BizException(ErrorCode.BAD_REQUEST, "观察转存样本必须携带 observationId");
         }
+        if (request.getIdentifyTaskId() != null) {
+            checkIdentifyTask(request, type, userId);
+        }
 
         SpeciesSample existed = sampleMapper.selectByFileId(request.getFileId());
         if (existed != null) {
-            log.info("文件 {} 已存在样本 {}，按幂等语义直接返回", request.getFileId(), existed.getId());
-            return existed.getId();
+            return reuseExistingSample(existed, request);
         }
 
         SpeciesSample sample = new SpeciesSample();
@@ -123,12 +139,15 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         for (SpeciesSample row : rows) {
             records.add(toVO(row));
         }
+        fillSpeciesNames(records);
         return PageResult.of(records, total, page, query.getSafePageSize());
     }
 
     @Override
     public SampleVO detail(Long id, Long userId, boolean admin) {
-        return toVO(requireAccessible(id, userId, admin));
+        SampleVO vo = toVO(requireAccessible(id, userId, admin));
+        fillSpeciesNames(Collections.singletonList(vo));
+        return vo;
     }
 
     @Override
@@ -220,6 +239,7 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
             SpeciesSampleStatVO pending = new SpeciesSampleStatVO(null, pendingImage, pendingAudio);
             speciesStats.add(0, pending);
         }
+        fillStatNames(speciesStats);
         vo.setSpeciesStats(speciesStats);
         return vo;
     }
@@ -238,6 +258,51 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         }
     }
 
+    /**
+     * 识别转存校验：任务必须存在、属于当前用户、已识别成功，且样本介质与识别类型一致。
+     *
+     * <p>只读取 identify 模块提供的只读快照（{@link IdentifyTaskLookupService}），
+     * 不直接注入对方 Mapper，符合模块隔离规范。</p>
+     */
+    private void checkIdentifyTask(SampleCreateRequest request, SampleType type, Long userId) {
+        IdentifyTaskSnapshot task = identifyTaskLookup.find(request.getIdentifyTaskId());
+        if (task == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "识别任务不存在：" + request.getIdentifyTaskId());
+        }
+        if (!task.getUserId().equals(userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权使用他人的识别任务转存样本");
+        }
+        if (!IdentifyStatus.SUCCESS.getCode().equals(task.getStatus())) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "仅识别成功的任务可以转存样本");
+        }
+        SampleType expected = IdentifyType.AUDIO.getCode().equals(task.getIdentifyType())
+                ? SampleType.AUDIO : SampleType.IMAGE;
+        if (type != expected) {
+            throw new BizException(ErrorCode.BAD_REQUEST,
+                    "样本介质与识别类型不一致：任务为 " + task.getIdentifyType() + "，样本为 " + type.getCode());
+        }
+    }
+
+    /**
+     * 同一文件已有样本时按幂等返回。区别在于“待鉴定样本”允许在后续确认物种时补全，
+     * 已确定物种的样本不允许被静默改写为另一个物种（同一媒体只对应一条样本身份）。
+     */
+    private Long reuseExistingSample(SpeciesSample existed, SampleCreateRequest request) {
+        Long targetSpeciesId = request.getSpeciesId();
+        if (targetSpeciesId != null) {
+            if (existed.getSpeciesId() == null) {
+                if (sampleMapper.updateSpeciesIfPending(existed.getId(), targetSpeciesId) > 0) {
+                    log.info("待鉴定样本 {} 补全物种为 {}", existed.getId(), targetSpeciesId);
+                }
+            } else if (!existed.getSpeciesId().equals(targetSpeciesId)) {
+                throw new BizException(ErrorCode.CONFLICT,
+                        "该媒体已保存为物种 " + existed.getSpeciesId() + " 的样本，不能重复保存为其他物种");
+            }
+        }
+        log.info("文件 {} 已存在样本 {}，按幂等语义直接返回", request.getFileId(), existed.getId());
+        return existed.getId();
+    }
+
     private SpeciesSample requireAccessible(Long id, Long userId, boolean admin) {
         SpeciesSample sample = sampleMapper.selectById(id);
         if (sample == null) {
@@ -247,6 +312,61 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
             throw new BizException(ErrorCode.FORBIDDEN, "无权查看他人的样本");
         }
         return sample;
+    }
+
+    /** 批量补齐样本列表中的物种中文名；物种不存在时保留空值，不影响列表展示。 */
+    private void fillSpeciesNames(List<SampleVO> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<Long> speciesIds = new ArrayList<>(records.size());
+        for (SampleVO vo : records) {
+            if (vo.getSpeciesId() != null) {
+                speciesIds.add(vo.getSpeciesId());
+            }
+        }
+        Map<Long, String> names = loadSpeciesNames(speciesIds);
+        for (SampleVO vo : records) {
+            if (vo.getSpeciesId() != null) {
+                vo.setSpeciesName(names.get(vo.getSpeciesId()));
+            }
+        }
+    }
+
+    /** 补齐统计行中的物种中文名，待鉴定行的 speciesId 为空，跳过。 */
+    private void fillStatNames(List<SpeciesSampleStatVO> stats) {
+        if (stats == null || stats.isEmpty()) {
+            return;
+        }
+        List<Long> speciesIds = new ArrayList<>(stats.size());
+        for (SpeciesSampleStatVO row : stats) {
+            if (row.getSpeciesId() != null) {
+                speciesIds.add(row.getSpeciesId());
+            }
+        }
+        Map<Long, String> names = loadSpeciesNames(speciesIds);
+        for (SpeciesSampleStatVO row : stats) {
+            if (row.getSpeciesId() != null) {
+                row.setSpeciesName(names.get(row.getSpeciesId()));
+            }
+        }
+    }
+
+    private Map<Long, String> loadSpeciesNames(List<Long> speciesIds) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        if (speciesIds.isEmpty()) {
+            return names;
+        }
+        List<SpeciesBriefVO> briefs = speciesReadService.listBriefByIds(speciesIds);
+        if (briefs == null) {
+            return names;
+        }
+        for (SpeciesBriefVO brief : briefs) {
+            if (brief != null && brief.getId() != null) {
+                names.put(brief.getId(), brief.getCnName());
+            }
+        }
+        return names;
     }
 
     private SampleVO toVO(SpeciesSample sample) {

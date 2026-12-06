@@ -29,6 +29,9 @@ public interface SpeciesSampleMapper {
 
     int markDeleted(@Param("id") Long id);
 
+    /** 仅在样本仍待鉴定（species_id 为空）时补全物种，返回受影响行数。 */
+    int updateSpeciesIfPending(@Param("id") Long id, @Param("speciesId") Long speciesId);
+
     long countAll();
 
     long countPending();
