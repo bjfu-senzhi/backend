@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,7 +122,7 @@ class FileMapperIntegrationTest {
         file.setMimeType("image/png");
         file.setMediaCategory("IMAGE");
         file.setFileSize(1024L);
-        file.setSha256Hash("a".repeat(64));
+        file.setSha256Hash(String.join("", Collections.nCopies(64, "a")));
         file.setAccessScope("PRIVATE");
         file.setUploaderId(9L);
         file.setIsDeleted(0);
