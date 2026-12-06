@@ -131,7 +131,7 @@
 
 `GET /api/samples?sampleType=AUDIO&speciesId=&pendingOnly=true&keyword=&page=1&size=20`
 
-支持 `sampleType`、`sourceType`、`speciesId`、`pendingOnly`、`observerId`、`keyword`（备注模糊）筛选；普通用户只看本人。
+支持 `sampleType`、`sourceType`、`speciesId`、`pendingOnly`、`observerId`、`keyword`（备注模糊）筛选；普通用户只看本人。列表与详情的 `SampleVO` 通过 `SpeciesReadService` 批量补齐 `speciesName`（物种不存在时为空，待鉴定样本为 `null`）。
 
 ### 4.3 样本详情 / 删除 / 批量删除
 
@@ -146,22 +146,23 @@
 
 ```json
 {
-  "totalCount": 3,
-  "imageCount": 1,
-  "audioCount": 2,
-  "pendingCount": 3,
+  "totalCount": 40,
+  "imageCount": 20,
+  "audioCount": 20,
+  "pendingCount": 4,
   "speciesStats": [
-    { "speciesId": null, "speciesName": null, "imageCount": 1, "audioCount": 2, "totalCount": 3 },
-    { "speciesId": 1, "imageCount": 0, "audioCount": 0, "totalCount": 0 }
+    { "speciesId": null, "speciesName": null, "imageCount": 2, "audioCount": 2, "totalCount": 4 },
+    { "speciesId": 9, "speciesName": "喜鹊", "imageCount": 1, "audioCount": 2, "totalCount": 3 },
+    { "speciesId": 29, "speciesName": "银杏", "imageCount": 1, "audioCount": 0, "totalCount": 1 }
   ]
 }
 ```
 
-传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。
+传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。`speciesName` 经 `SpeciesReadService` 批量补齐，该接口不可用时仅缺名称、不影响计数。统计口径为 `COUNT(DISTINCT id)`，逻辑删除不计入。
 
 ## 5. 待对齐事项
 
-1. `speciesId` 回填：待 M2 `SpeciesReadService` 提供按学名/中文名查询后补齐，届时识别结果与样本的 `speciesId` 才有真实值。
+1. `speciesId` 回填：M2 `SpeciesReadService` 已提供 `getBrief` / `exists` / `listBriefByIds`，样本统计与列表的 `speciesName` 已接入；识别结果的 `speciesId` 仍存快照，待确认识别引擎输出与物种表映射规则后回填。
 2. 文件校验：M4 只接收 `fileId`，上传合法性（扩展名/大小/魔数/安全重命名）由 M1 `FileService` 负责。
 3. 复核流转：`biz_verification` 归 M6；“请专家复核”入口由 M6 提供，M4 只保留按钮位。
 4. 异步开关：默认同步；压测或真实远程模型接入时再打开 `identify.async.enabled`。

@@ -21,6 +21,8 @@ import edu.bjfu.senzhi.backend.module.sample.service.SampleWriteService;
 import edu.bjfu.senzhi.backend.module.sample.vo.SampleStatsVO;
 import edu.bjfu.senzhi.backend.module.sample.vo.SampleVO;
 import edu.bjfu.senzhi.backend.module.sample.vo.SpeciesSampleStatVO;
+import edu.bjfu.senzhi.backend.module.species.service.SpeciesReadService;
+import edu.bjfu.senzhi.backend.module.species.vo.SpeciesBriefVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -49,10 +51,14 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
 
     private final IdentifyTaskLookupService identifyTaskLookup;
 
+    private final SpeciesReadService speciesReadService;
+
     public SampleServiceImpl(SpeciesSampleMapper sampleMapper,
-                             IdentifyTaskLookupService identifyTaskLookup) {
+                             IdentifyTaskLookupService identifyTaskLookup,
+                             SpeciesReadService speciesReadService) {
         this.sampleMapper = sampleMapper;
         this.identifyTaskLookup = identifyTaskLookup;
+        this.speciesReadService = speciesReadService;
     }
 
     @Override
@@ -133,12 +139,15 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         for (SpeciesSample row : rows) {
             records.add(toVO(row));
         }
+        fillSpeciesNames(records);
         return PageResult.of(records, total, page, query.getSafePageSize());
     }
 
     @Override
     public SampleVO detail(Long id, Long userId, boolean admin) {
-        return toVO(requireAccessible(id, userId, admin));
+        SampleVO vo = toVO(requireAccessible(id, userId, admin));
+        fillSpeciesNames(Collections.singletonList(vo));
+        return vo;
     }
 
     @Override
@@ -230,6 +239,7 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
             SpeciesSampleStatVO pending = new SpeciesSampleStatVO(null, pendingImage, pendingAudio);
             speciesStats.add(0, pending);
         }
+        fillStatNames(speciesStats);
         vo.setSpeciesStats(speciesStats);
         return vo;
     }
@@ -302,6 +312,61 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
             throw new BizException(ErrorCode.FORBIDDEN, "无权查看他人的样本");
         }
         return sample;
+    }
+
+    /** 批量补齐样本列表中的物种中文名；物种不存在时保留空值，不影响列表展示。 */
+    private void fillSpeciesNames(List<SampleVO> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<Long> speciesIds = new ArrayList<>(records.size());
+        for (SampleVO vo : records) {
+            if (vo.getSpeciesId() != null) {
+                speciesIds.add(vo.getSpeciesId());
+            }
+        }
+        Map<Long, String> names = loadSpeciesNames(speciesIds);
+        for (SampleVO vo : records) {
+            if (vo.getSpeciesId() != null) {
+                vo.setSpeciesName(names.get(vo.getSpeciesId()));
+            }
+        }
+    }
+
+    /** 补齐统计行中的物种中文名，待鉴定行的 speciesId 为空，跳过。 */
+    private void fillStatNames(List<SpeciesSampleStatVO> stats) {
+        if (stats == null || stats.isEmpty()) {
+            return;
+        }
+        List<Long> speciesIds = new ArrayList<>(stats.size());
+        for (SpeciesSampleStatVO row : stats) {
+            if (row.getSpeciesId() != null) {
+                speciesIds.add(row.getSpeciesId());
+            }
+        }
+        Map<Long, String> names = loadSpeciesNames(speciesIds);
+        for (SpeciesSampleStatVO row : stats) {
+            if (row.getSpeciesId() != null) {
+                row.setSpeciesName(names.get(row.getSpeciesId()));
+            }
+        }
+    }
+
+    private Map<Long, String> loadSpeciesNames(List<Long> speciesIds) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        if (speciesIds.isEmpty()) {
+            return names;
+        }
+        List<SpeciesBriefVO> briefs = speciesReadService.listBriefByIds(speciesIds);
+        if (briefs == null) {
+            return names;
+        }
+        for (SpeciesBriefVO brief : briefs) {
+            if (brief != null && brief.getId() != null) {
+                names.put(brief.getId(), brief.getCnName());
+            }
+        }
+        return names;
     }
 
     private SampleVO toVO(SpeciesSample sample) {
