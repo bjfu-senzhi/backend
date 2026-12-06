@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="edu.bjfu.senzhi.backend.module.export.mapper">
+<mapper namespace="edu.bjfu.senzhi.backend.module.export.mapper.FieldReportMapper">
   <!-- 't' is always the authoritative M7 task. Membership is checked even if the session is old. -->
   <sql id="visibility">
     t.is_deleted = 0
