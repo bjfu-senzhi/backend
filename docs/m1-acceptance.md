@@ -176,7 +176,7 @@ curl -s -X DELETE $BASE/api/files/<FILE_ID> -b c2.txt
 
 ## 12. 契约文档（AC 13）
 
-- `docs/m1-auth-file-api.md` 已创建，并标注「待与 Apifox 对齐」。
+- `docs/m1-auth-file-api.md` 已创建，并已同步至 Apifox 项目 9108143 的「M1 认证与文件」目录。
 
 ## 自动化覆盖对照
 

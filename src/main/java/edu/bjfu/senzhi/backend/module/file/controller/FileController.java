@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
 import javax.validation.Valid;
 import java.net.URLEncoder;
@@ -91,8 +92,7 @@ public class FileController {
 
     private ResponseEntity<Resource> buildResponse(Long id, boolean inline) {
         FileDownload download = fileService.openDownload(id);
-        String encodedName = URLEncoder.encode(download.getOriginalName(), StandardCharsets.UTF_8)
-                .replace("+", "%20");
+        String encodedName = UriUtils.encode(download.getOriginalName(), StandardCharsets.UTF_8);
         String disposition = (inline ? "inline" : "attachment")
                 + "; filename*=UTF-8''" + encodedName;
 

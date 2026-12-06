@@ -79,6 +79,12 @@
         WHERE id = #{id} AND is_deleted = 0
     </update>
 
+    <update id="updateSpeciesIfPending">
+        UPDATE bio_species_sample
+        SET species_id = #{speciesId}, updated_at = NOW()
+        WHERE id = #{id} AND species_id IS NULL AND is_deleted = 0
+    </update>
+
     <select id="countAll" resultType="long">
         SELECT COUNT(DISTINCT id) FROM bio_species_sample WHERE is_deleted = 0
     </select>

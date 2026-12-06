@@ -11,6 +11,8 @@ public class SampleVO {
 
     private Long id;
     private Long speciesId;
+    /** 物种中文名（跨模块经 SpeciesReadService 补齐，物种不存在时为空）。 */
+    private String speciesName;
     private Long fileId;
     private String sampleType;
     private String sampleTypeName;
@@ -42,6 +44,14 @@ public class SampleVO {
 
     public void setSpeciesId(Long speciesId) {
         this.speciesId = speciesId;
+    }
+
+    public String getSpeciesName() {
+        return speciesName;
+    }
+
+    public void setSpeciesName(String speciesName) {
+        this.speciesName = speciesName;
     }
 
     public Long getFileId() {
