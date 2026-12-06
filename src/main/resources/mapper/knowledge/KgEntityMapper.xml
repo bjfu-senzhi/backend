@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.knowledge.mapper.KgEntityMapper">
+
+    <sql id="Base_Column_List">
+        id, entity_type, ref_id, name, summary, keywords, topic, source,
+        status, is_deleted, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO kg_entity (entity_type, ref_id, name, summary, keywords, topic, source, status)
+        VALUES (#{entityType}, #{refId}, #{name}, #{summary}, #{keywords}, #{topic}, #{source},
+                COALESCE(#{status}, 1))
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM kg_entity
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByIds" resultType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM kg_entity
+        WHERE is_deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectByType" resultType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM kg_entity
+        WHERE is_deleted = 0 AND status = 1 AND entity_type = #{entityType}
+        ORDER BY id
+    </select>
+
+    <select id="selectByRefId" resultType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM kg_entity
+        WHERE is_deleted = 0 AND entity_type = #{entityType} AND ref_id = #{refId}
+        LIMIT 1
+    </select>
+
+    <select id="selectKnowledgeByTopic" resultType="edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity">
+        SELECT <include refid="Base_Column_List"/>
+        FROM kg_entity
+        WHERE is_deleted = 0 AND status = 1
+          AND entity_type = 'KNOWLEDGE'
+        <if test="topic != null and topic != ''">
+            AND topic = #{topic}
+        </if>
+        ORDER BY id
+    </select>
+
+    <update id="markDeleted">
+        UPDATE kg_entity SET is_deleted = 1 WHERE id = #{id}
+    </update>
+</mapper>
