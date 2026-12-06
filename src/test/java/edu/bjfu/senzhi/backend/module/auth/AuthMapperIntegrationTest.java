@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -115,7 +117,7 @@ class AuthMapperIntegrationTest {
                 .collect(Collectors.toList());
 
         assertEquals(6, codes.size());
-        assertTrue(codes.containsAll(List.of("SUPER_ADMIN", "SYS_ADMIN", "ORG_ADMIN",
+        assertTrue(codes.containsAll(Arrays.asList("SUPER_ADMIN", "SYS_ADMIN", "ORG_ADMIN",
                 "FIELD_WORKER", "EXPERT", "USER")));
     }
 
@@ -133,8 +135,8 @@ class AuthMapperIntegrationTest {
 
     @Test
     void userRoleIdsMatchSeed() {
-        assertEquals(List.of(5L), userRoleMapper.selectRoleIdsByUserId(7L));
-        assertEquals(List.of(6L), userRoleMapper.selectRoleIdsByUserId(9L));
+        assertEquals(Collections.singletonList(5L), userRoleMapper.selectRoleIdsByUserId(7L));
+        assertEquals(Collections.singletonList(6L), userRoleMapper.selectRoleIdsByUserId(9L));
     }
 
     @Test
@@ -142,7 +144,7 @@ class AuthMapperIntegrationTest {
         assertEquals(1L, userMapper.countActiveSuperAdmins(null));
         assertEquals(0L, userMapper.countActiveSuperAdmins(1L),
                 "排除唯一超管后有效超管数必须为 0，这是最后超管保护的判定依据");
-        assertEquals(List.of(1L), userMapper.selectActiveSuperAdminIdsForUpdate());
+        assertEquals(Collections.singletonList(1L), userMapper.selectActiveSuperAdminIdsForUpdate());
     }
 
     @Test
