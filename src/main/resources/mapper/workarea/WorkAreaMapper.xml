@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.workarea.mapper.WorkAreaMapper">
+
+    <resultMap id="WorkAreaResultMap" type="edu.bjfu.senzhi.backend.module.workarea.entity.WorkArea">
+        <id column="id" property="id"/>
+        <result column="org_id" property="orgId"/>
+        <result column="project_id" property="projectId"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="area_no" property="areaNo"/>
+        <result column="name" property="name"/>
+        <result column="area_type" property="areaType"/>
+        <result column="center_lng" property="centerLng"/>
+        <result column="center_lat" property="centerLat"/>
+        <result column="radius_m" property="radiusM"/>
+        <result column="boundary_json" property="boundaryJson"/>
+        <result column="leader_id" property="leaderId"/>
+        <result column="habitat" property="habitat"/>
+        <result column="focus_species" property="focusSpecies"/>
+        <result column="admin_region" property="adminRegion"/>
+        <result column="description" property="description"/>
+        <result column="version" property="version"/>
+        <result column="status" property="status"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="AreaColumns">
+        a.id, a.org_id, o.name AS org_name, a.project_id, p.name AS project_name,
+        a.parent_id, parent.name AS parent_name, a.area_no, a.name, a.area_type,
+        a.center_lng, a.center_lat, a.radius_m, a.boundary_json, a.leader_id,
+        a.habitat, a.focus_species, a.admin_region, a.description, a.version,
+        a.status, a.created_at, a.updated_at,
+        (SELECT COUNT(1) FROM field_work_area child
+          WHERE child.parent_id = a.id AND child.is_deleted = 0) AS child_count,
+        (SELECT COUNT(1) FROM field_task task
+          WHERE task.is_deleted = 0
+            AND (task.work_area_id = a.id OR task.zone_id = a.id)) AS task_count
+    </sql>
+
+    <sql id="PageWhere">
+        <where>
+            a.is_deleted = 0
+            <if test="!global">
+                <choose>
+                    <when test="orgIds != null and orgIds.size() > 0">
+                        AND a.org_id IN
+                        <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                            #{orgId}
+                        </foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <if test="q.projectId != null">
+                AND a.project_id = #{q.projectId}
+            </if>
+            <if test="q.parentId != null">
+                AND a.parent_id = #{q.parentId}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (a.name LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR a.area_no LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND a.status = #{q.status}
+            </if>
+            <if test="q.areaType != null and q.areaType != ''">
+                AND a.area_type = #{q.areaType}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.workarea.vo.WorkAreaVO">
+        SELECT <include refid="AreaColumns"/>
+        FROM field_work_area a
+        INNER JOIN org_organization o ON o.id = a.org_id AND o.is_deleted = 0
+        INNER JOIN field_project p ON p.id = a.project_id AND p.is_deleted = 0
+        LEFT JOIN field_work_area parent ON parent.id = a.parent_id AND parent.is_deleted = 0
+        <include refid="PageWhere"/>
+        ORDER BY a.project_id, a.parent_id IS NOT NULL, a.id
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_work_area a
+        <include refid="PageWhere"/>
+    </select>
+
+    <select id="selectDetail" resultType="edu.bjfu.senzhi.backend.module.workarea.vo.WorkAreaVO">
+        SELECT <include refid="AreaColumns"/>
+        FROM field_work_area a
+        INNER JOIN org_organization o ON o.id = a.org_id AND o.is_deleted = 0
+        INNER JOIN field_project p ON p.id = a.project_id AND p.is_deleted = 0
+        LEFT JOIN field_work_area parent ON parent.id = a.parent_id AND parent.is_deleted = 0
+        WHERE a.id = #{id} AND a.is_deleted = 0
+    </select>
+
+    <select id="selectById" resultMap="WorkAreaResultMap">
+        SELECT id, org_id, project_id, parent_id, area_no, name, area_type,
+               center_lng, center_lat, radius_m, boundary_json, leader_id,
+               habitat, focus_species, admin_region, description, version,
+               status, is_deleted, created_at, updated_at
+        FROM field_work_area
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectChildren" resultType="edu.bjfu.senzhi.backend.module.workarea.vo.WorkAreaVO">
+        SELECT <include refid="AreaColumns"/>
+        FROM field_work_area a
+        INNER JOIN org_organization o ON o.id = a.org_id AND o.is_deleted = 0
+        INNER JOIN field_project p ON p.id = a.project_id AND p.is_deleted = 0
+        LEFT JOIN field_work_area parent ON parent.id = a.parent_id AND parent.is_deleted = 0
+        WHERE a.parent_id = #{parentId} AND a.is_deleted = 0
+        ORDER BY a.id
+    </select>
+
+    <select id="selectSiblings" resultMap="WorkAreaResultMap">
+        SELECT id, org_id, project_id, parent_id, area_no, name, area_type,
+               center_lng, center_lat, radius_m, boundary_json, leader_id,
+               habitat, focus_species, admin_region, description, version,
+               status, is_deleted, created_at, updated_at
+        FROM field_work_area
+        WHERE project_id = #{projectId} AND is_deleted = 0
+        <choose>
+            <when test="parentId != null">AND parent_id = #{parentId}</when>
+            <otherwise>AND parent_id IS NULL</otherwise>
+        </choose>
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.workarea.entity.WorkArea"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO field_work_area
+            (org_id, project_id, parent_id, area_no, name, area_type,
+             center_lng, center_lat, radius_m, boundary_json, leader_id,
+             habitat, focus_species, admin_region, description, version, status, is_deleted)
+        VALUES
+            (#{orgId}, #{projectId}, #{parentId}, #{areaNo}, #{name}, #{areaType},
+             #{centerLng}, #{centerLat}, #{radiusM}, #{boundaryJson}, #{leaderId},
+             #{habitat}, #{focusSpecies}, #{adminRegion}, #{description},
+             #{version}, #{status}, 0)
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.workarea.entity.WorkArea">
+        UPDATE field_work_area
+        SET project_id = #{projectId}, parent_id = #{parentId}, area_no = #{areaNo},
+            name = #{name}, area_type = #{areaType}, center_lng = #{centerLng},
+            center_lat = #{centerLat}, radius_m = #{radiusM}, boundary_json = #{boundaryJson},
+            leader_id = #{leaderId}, habitat = #{habitat}, focus_species = #{focusSpecies},
+            admin_region = #{adminRegion}, description = #{description},
+            version = #{version}, status = #{status}
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="markDeleted">
+        UPDATE field_work_area
+        SET is_deleted = 1, status = 'INACTIVE'
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="countRelatedChildren" resultType="long">
+        SELECT COUNT(1) FROM field_work_area
+        WHERE parent_id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="countRelatedTasks" resultType="long">
+        SELECT COUNT(1) FROM field_task
+        WHERE work_area_id = #{id} OR zone_id = #{id}
+    </select>
+</mapper>

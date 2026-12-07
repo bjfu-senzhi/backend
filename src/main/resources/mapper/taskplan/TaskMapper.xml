@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.taskplan.mapper.TaskMapper">
+
+    <resultMap id="TaskResultMap" type="edu.bjfu.senzhi.backend.module.taskplan.entity.FieldTask">
+        <id column="id" property="id"/>
+        <result column="task_no" property="taskNo"/>
+        <result column="project_id" property="projectId"/>
+        <result column="org_id" property="orgId"/>
+        <result column="work_area_id" property="workAreaId"/>
+        <result column="zone_id" property="zoneId"/>
+        <result column="name" property="name"/>
+        <result column="execution_type" property="executionType"/>
+        <result column="target_species" property="targetSpecies"/>
+        <result column="objective" property="objective"/>
+        <result column="priority" property="priority"/>
+        <result column="leader_id" property="leaderId"/>
+        <result column="executor_id" property="executorId"/>
+        <result column="start_at" property="startAt"/>
+        <result column="end_at" property="endAt"/>
+        <result column="material_requirement" property="materialRequirement"/>
+        <result column="task_boundary_json" property="taskBoundaryJson"/>
+        <result column="survey_area_json" property="surveyAreaJson"/>
+        <result column="takeoff_lng" property="takeoffLng"/>
+        <result column="takeoff_lat" property="takeoffLat"/>
+        <result column="planned_route_json" property="plannedRouteJson"/>
+        <result column="image_requirement" property="imageRequirement"/>
+        <result column="status" property="status"/>
+        <result column="snapshot_version" property="snapshotVersion"/>
+        <result column="plan_json" property="planJson"/>
+        <result column="published_by" property="publishedBy"/>
+        <result column="published_at" property="publishedAt"/>
+        <result column="cancel_reason" property="cancelReason"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="PageWhere">
+        <where>
+            t.is_deleted = 0
+            <if test="!global">
+                <choose>
+                    <when test="assignedUserId != null">
+                        AND t.executor_id = #{assignedUserId}
+                    </when>
+                    <when test="orgIds != null and orgIds.size() > 0">
+                        AND t.org_id IN
+                        <foreach collection="orgIds" item="orgId" open="(" separator="," close=")">
+                            #{orgId}
+                        </foreach>
+                    </when>
+                    <otherwise>AND 1 = 0</otherwise>
+                </choose>
+            </if>
+            <if test="q.projectId != null">AND t.project_id = #{q.projectId}</if>
+            <if test="q.workAreaId != null">AND t.work_area_id = #{q.workAreaId}</if>
+            <if test="q.zoneId != null">AND t.zone_id = #{q.zoneId}</if>
+            <if test="q.executorId != null">AND t.executor_id = #{q.executorId}</if>
+            <if test="q.executionType != null and q.executionType != ''">
+                AND t.execution_type = #{q.executionType}
+            </if>
+            <if test="q.status != null and q.status != ''">AND t.status = #{q.status}</if>
+            <if test="q.priority != null and q.priority != ''">AND t.priority = #{q.priority}</if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (t.name LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR t.task_no LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR t.target_species LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.taskplan.vo.TaskPlanVO">
+        SELECT t.id, t.task_no, t.org_id, o.name AS org_name,
+               t.project_id, p.name AS project_name,
+               t.work_area_id, a.name AS work_area_name,
+               t.zone_id, z.name AS zone_name,
+               t.name, t.execution_type, t.target_species, t.objective, t.priority,
+               t.leader_id, t.executor_id, t.start_at, t.end_at, t.material_requirement,
+               t.task_boundary_json, t.survey_area_json, t.takeoff_lng, t.takeoff_lat,
+               t.planned_route_json, t.image_requirement, t.status, t.snapshot_version,
+               t.plan_json, t.published_by, t.published_at, t.cancel_reason,
+               t.created_at, t.updated_at,
+               (SELECT COUNT(1) FROM field_survey_site s
+                 WHERE s.task_id = t.id AND s.is_deleted = 0) AS site_count,
+               (SELECT COUNT(1) FROM field_survey_site s
+                 WHERE s.task_id = t.id AND s.is_deleted = 0
+                   AND s.required_flag = 1) AS required_site_count
+        FROM field_task t
+        INNER JOIN org_organization o ON o.id = t.org_id AND o.is_deleted = 0
+        INNER JOIN field_project p ON p.id = t.project_id AND p.is_deleted = 0
+        INNER JOIN field_work_area a ON a.id = t.work_area_id AND a.is_deleted = 0
+        LEFT JOIN field_work_area z ON z.id = t.zone_id AND z.is_deleted = 0
+        <include refid="PageWhere"/>
+        ORDER BY t.start_at DESC, t.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM field_task t
+        <include refid="PageWhere"/>
+    </select>
+
+    <select id="selectDetail" resultType="edu.bjfu.senzhi.backend.module.taskplan.vo.TaskPlanVO">
+        SELECT t.id, t.task_no, t.org_id, o.name AS org_name,
+               t.project_id, p.name AS project_name,
+               t.work_area_id, a.name AS work_area_name,
+               t.zone_id, z.name AS zone_name,
+               t.name, t.execution_type, t.target_species, t.objective, t.priority,
+               t.leader_id, t.executor_id, t.start_at, t.end_at, t.material_requirement,
+               t.task_boundary_json, t.survey_area_json, t.takeoff_lng, t.takeoff_lat,
+               t.planned_route_json, t.image_requirement, t.status, t.snapshot_version,
+               t.plan_json, t.published_by, t.published_at, t.cancel_reason,
+               t.created_at, t.updated_at,
+               (SELECT COUNT(1) FROM field_survey_site s
+                 WHERE s.task_id = t.id AND s.is_deleted = 0) AS site_count,
+               (SELECT COUNT(1) FROM field_survey_site s
+                 WHERE s.task_id = t.id AND s.is_deleted = 0
+                   AND s.required_flag = 1) AS required_site_count
+        FROM field_task t
+        INNER JOIN org_organization o ON o.id = t.org_id AND o.is_deleted = 0
+        INNER JOIN field_project p ON p.id = t.project_id AND p.is_deleted = 0
+        INNER JOIN field_work_area a ON a.id = t.work_area_id AND a.is_deleted = 0
+        LEFT JOIN field_work_area z ON z.id = t.zone_id AND z.is_deleted = 0
+        WHERE t.id = #{id} AND t.is_deleted = 0
+    </select>
+
+    <select id="selectById" resultMap="TaskResultMap">
+        SELECT id, task_no, project_id, org_id, work_area_id, zone_id, name,
+               execution_type, target_species, objective, priority, leader_id, executor_id,
+               start_at, end_at, material_requirement, task_boundary_json, survey_area_json,
+               takeoff_lng, takeoff_lat, planned_route_json, image_requirement, status,
+               snapshot_version, plan_json, published_by, published_at, cancel_reason,
+               is_deleted, created_at, updated_at
+        FROM field_task
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByTaskNo" resultMap="TaskResultMap">
+        SELECT id, task_no, project_id, org_id, work_area_id, zone_id, name,
+               execution_type, target_species, objective, priority, leader_id, executor_id,
+               start_at, end_at, material_requirement, task_boundary_json, survey_area_json,
+               takeoff_lng, takeoff_lat, planned_route_json, image_requirement, status,
+               snapshot_version, plan_json, published_by, published_at, cancel_reason,
+               is_deleted, created_at, updated_at
+        FROM field_task
+        WHERE org_id = #{orgId} AND task_no = #{taskNo} AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectExecutionSnapshot"
+            resultType="edu.bjfu.senzhi.backend.module.taskplan.vo.TaskExecutionSnapshot">
+        SELECT id AS task_id, task_no, snapshot_version, project_id, org_id,
+               work_area_id, zone_id, execution_type, status, executor_id,
+               start_at, end_at, plan_json
+        FROM field_task
+        WHERE id = #{id} AND is_deleted = 0
+          AND snapshot_version IS NOT NULL AND snapshot_version != ''
+          AND status NOT IN ('DRAFT', 'CANCELLED')
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.taskplan.entity.FieldTask"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO field_task
+            (task_no, project_id, org_id, work_area_id, zone_id, name, execution_type,
+             target_species, objective, priority, leader_id, executor_id, start_at, end_at,
+             material_requirement, task_boundary_json, survey_area_json, takeoff_lng, takeoff_lat,
+             planned_route_json, image_requirement, status, snapshot_version, plan_json,
+             published_by, published_at, cancel_reason, is_deleted)
+        VALUES
+            (#{taskNo}, #{projectId}, #{orgId}, #{workAreaId}, #{zoneId}, #{name}, #{executionType},
+             #{targetSpecies}, #{objective}, #{priority}, #{leaderId}, #{executorId}, #{startAt}, #{endAt},
+             #{materialRequirement}, #{taskBoundaryJson}, #{surveyAreaJson}, #{takeoffLng}, #{takeoffLat},
+             #{plannedRouteJson}, #{imageRequirement}, #{status}, NULL, NULL, NULL, NULL, NULL, 0)
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.taskplan.entity.FieldTask">
+        UPDATE field_task
+        SET task_no = #{taskNo}, project_id = #{projectId}, org_id = #{orgId},
+            work_area_id = #{workAreaId}, zone_id = #{zoneId}, name = #{name},
+            execution_type = #{executionType}, target_species = #{targetSpecies},
+            objective = #{objective}, priority = #{priority}, leader_id = #{leaderId},
+            executor_id = #{executorId}, start_at = #{startAt}, end_at = #{endAt},
+            material_requirement = #{materialRequirement},
+            task_boundary_json = #{taskBoundaryJson}, survey_area_json = #{surveyAreaJson},
+            takeoff_lng = #{takeoffLng}, takeoff_lat = #{takeoffLat},
+            planned_route_json = #{plannedRouteJson}, image_requirement = #{imageRequirement},
+            status = #{status}, cancel_reason = #{cancelReason}
+        WHERE id = #{id} AND is_deleted = 0
+          AND status = 'DRAFT' AND snapshot_version IS NULL
+    </update>
+
+    <update id="publish">
+        UPDATE field_task
+        SET status = 'PENDING_ACCEPT',
+            snapshot_version = #{version},
+            plan_json = CAST(#{planJson} AS JSON),
+            published_by = #{publisherId},
+            published_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+          AND status = 'DRAFT' AND snapshot_version IS NULL
+    </update>
+
+    <update id="reassign">
+        UPDATE field_task
+        SET executor_id = #{executorId},
+            status = 'PENDING_ACCEPT'
+        WHERE id = #{id} AND is_deleted = 0
+          AND status IN ('PENDING_ACCEPT', 'PENDING_START')
+    </update>
+
+    <update id="cancel">
+        UPDATE field_task
+        SET status = 'CANCELLED',
+            cancel_reason = #{reason}
+        WHERE id = #{id} AND is_deleted = 0
+          AND status IN ('DRAFT', 'PENDING_ACCEPT', 'PENDING_START')
+    </update>
+
+    <update id="markDeleted">
+        UPDATE field_task
+        SET is_deleted = 1
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="countRelatedSites" resultType="long">
+        SELECT COUNT(1) FROM field_survey_site
+        WHERE task_id = #{id} AND is_deleted = 0
+    </select>
+</mapper>
