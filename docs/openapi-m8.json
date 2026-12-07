@@ -1,0 +1,2111 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "森知 M8 · 成果验收与统计导出",
+    "version": "1.0.0",
+    "description": "部署环境填写 Tomcat 应用上下文路径。先用 M1 登录获取 JSESSIONID。单位管理者限本单位，作业人员限本人分派的任务，超级管理员可查询全域。"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "部署时设为后端应用上下文"
+    }
+  ],
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/field/reports/summary": {
+      "get": {
+        "summary": "按任务范围统计",
+        "description": "所有筛选项先选任务，再汇总其有效明细。作业区、分区、样本分别去重。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getreports_summary",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          },
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "单位 ID"
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "作业区 ID"
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "分区 ID"
+          },
+          {
+            "name": "executorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "计划分派的执行人"
+          },
+          {
+            "name": "speciesId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "存在该已识别物种观察的任务"
+          },
+          {
+            "name": "executionType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GROUND",
+                "UAV"
+              ]
+            },
+            "description": "执行方式"
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Summary"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/reports/rows": {
+      "get": {
+        "summary": "分页读取七类明细",
+        "description": "支持 TASKS、SITES、GPS、OBSERVATIONS、SAMPLES、SORTIES、ACCEPTANCES。坐标 WGS84，计划、实测和修正分别显示。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getreports_rows",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          },
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "单位 ID"
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "作业区 ID"
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "分区 ID"
+          },
+          {
+            "name": "executorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "计划分派的执行人"
+          },
+          {
+            "name": "speciesId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "存在该已识别物种观察的任务"
+          },
+          {
+            "name": "executionType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GROUND",
+                "UAV"
+              ]
+            },
+            "description": "执行方式"
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TASKS",
+                "SITES",
+                "GPS",
+                "OBSERVATIONS",
+                "SAMPLES",
+                "SORTIES",
+                "ACCEPTANCES",
+                "split"
+              ]
+            },
+            "description": "明细类型"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 20,
+              "maximum": 100
+            },
+            "description": "每页记录数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Rows"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/reports/csv": {
+      "get": {
+        "summary": "导出全部筛选结果",
+        "description": "UTF-8 BOM、CRLF；列顺序与列表一致，包含所有分页。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getreports_csv",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          },
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "单位 ID"
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "作业区 ID"
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "分区 ID"
+          },
+          {
+            "name": "executorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "计划分派的执行人"
+          },
+          {
+            "name": "speciesId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "存在该已识别物种观察的任务"
+          },
+          {
+            "name": "executionType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GROUND",
+                "UAV"
+              ]
+            },
+            "description": "执行方式"
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "计划开始日期，含当日"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TASKS",
+                "SITES",
+                "GPS",
+                "OBSERVATIONS",
+                "SAMPLES",
+                "SORTIES",
+                "ACCEPTANCES",
+                "split"
+              ]
+            },
+            "description": "明细类型"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/reports/tasks/{id}": {
+      "get": {
+        "summary": "查看验收依据",
+        "description": "取已发布计划与实际证据。blockers 非空时无法通过。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getreports_tasks__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Evidence"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/acceptances": {
+      "get": {
+        "summary": "分页读取验收历史",
+        "description": "保留每次提交及 prevAcceptanceId。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getacceptances",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUBMITTED",
+                "NEED_FIX",
+                "REJECTED",
+                "APPROVED",
+                "DRAFT"
+              ]
+            },
+            "description": "验收状态"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 20,
+              "maximum": 100
+            },
+            "description": "每页记录数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AcceptancePage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/acceptances/{id}": {
+      "get": {
+        "summary": "查看单次验收",
+        "description": "验收记录 ID 与任务 ID 分开。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "getacceptances__id_",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "验收 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Acceptance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/acceptances/submit": {
+      "post": {
+        "summary": "提交或补正后再提交",
+        "description": "复用 fieldexec 写入，单位与版本取自任务，忽略客户端完整性声明。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "postacceptances_submit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Acceptance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Submission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/acceptances/{id}/review": {
+      "post": {
+        "summary": "通过或退回",
+        "description": "管理者核对材料后通过；退回或驳回必须填写意见。只允许审核最新的待审记录。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "postacceptances__id__review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "验收 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Acceptance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Review"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/field/acceptances/tasks/{taskId}/exceptions/{id}": {
+      "post": {
+        "summary": "处理定位例外",
+        "description": "管理者填写结论及依据。保留原 GPS 判定，记录处理人和时间。",
+        "tags": [
+          "M8 验收与统计"
+        ],
+        "operationId": "postacceptances_tasks__taskId__exceptions__id_",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "任务 ID"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "GPS 记录 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int64",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资源不存在或不可见",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "状态冲突或材料缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionReview"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "JSESSIONID"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "nullable": true
+          }
+        }
+      },
+      "TASKSRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "taskNo": {
+            "type": "string",
+            "description": "任务编号",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "任务名称",
+            "nullable": true
+          },
+          "areaId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "作业区ID",
+            "nullable": true
+          },
+          "zoneId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "分区ID",
+            "nullable": true
+          },
+          "executionType": {
+            "type": "string",
+            "description": "执行方式",
+            "nullable": true
+          },
+          "startAt": {
+            "type": "string",
+            "description": "计划开始",
+            "nullable": true
+          },
+          "executorId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "执行人",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "任务阶段",
+            "nullable": true
+          },
+          "version": {
+            "type": "string",
+            "description": "快照版本",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "所属任务 ID"
+          }
+        }
+      },
+      "SITESRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "点位ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "点位",
+            "nullable": true
+          },
+          "seqNo": {
+            "type": "integer",
+            "format": "int64",
+            "description": "顺序",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "description": "计划经度",
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "description": "计划纬度",
+            "nullable": true
+          },
+          "coordinateSystem": {
+            "type": "string",
+            "description": "坐标系",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "位置来源",
+            "nullable": true
+          },
+          "requiredFlag": {
+            "type": "integer",
+            "format": "int64",
+            "description": "必到",
+            "nullable": true
+          },
+          "radiusM": {
+            "type": "number",
+            "description": "到达半径米",
+            "nullable": true
+          },
+          "minPhotos": {
+            "type": "integer",
+            "format": "int64",
+            "description": "所需照片",
+            "nullable": true
+          },
+          "images": {
+            "type": "integer",
+            "format": "int64",
+            "description": "有效照片",
+            "nullable": true
+          },
+          "arrival": {
+            "type": "string",
+            "description": "到达核验",
+            "nullable": true
+          },
+          "complete": {
+            "type": "integer",
+            "format": "int64",
+            "description": "点位完成",
+            "nullable": true
+          }
+        }
+      },
+      "GPSRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "定位ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "点位ID",
+            "nullable": true
+          },
+          "executorId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "执行人",
+            "nullable": true
+          },
+          "locateTime": {
+            "type": "string",
+            "description": "定位时间",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "description": "原始经度",
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "description": "原始纬度",
+            "nullable": true
+          },
+          "correctedLng": {
+            "type": "number",
+            "description": "修正经度",
+            "nullable": true
+          },
+          "correctedLat": {
+            "type": "number",
+            "description": "修正纬度",
+            "nullable": true
+          },
+          "coordinateSystem": {
+            "type": "string",
+            "description": "坐标系",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "位置来源",
+            "nullable": true
+          },
+          "accuracy": {
+            "type": "number",
+            "description": "精度米",
+            "nullable": true
+          },
+          "result": {
+            "type": "string",
+            "description": "核验结果",
+            "nullable": true
+          },
+          "exceptionStatus": {
+            "type": "string",
+            "description": "例外处理",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "补位原因",
+            "nullable": true
+          },
+          "decisionReason": {
+            "type": "string",
+            "description": "处理意见",
+            "nullable": true
+          }
+        }
+      },
+      "OBSERVATIONSRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "观察ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "点位ID",
+            "nullable": true
+          },
+          "executorId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "记录人",
+            "nullable": true
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "观察时间",
+            "nullable": true
+          },
+          "speciesId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "物种ID",
+            "nullable": true
+          },
+          "species": {
+            "type": "string",
+            "description": "暂定物种",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "description": "数量",
+            "nullable": true
+          },
+          "habitat": {
+            "type": "string",
+            "description": "生境",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "description": "记录经度",
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "description": "记录纬度",
+            "nullable": true
+          },
+          "coordinateSystem": {
+            "type": "string",
+            "description": "坐标系",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "位置来源",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "观察状态",
+            "nullable": true
+          },
+          "expertConclusion": {
+            "type": "string",
+            "description": "专家复核",
+            "nullable": true
+          },
+          "remark": {
+            "type": "string",
+            "description": "现场说明",
+            "nullable": true
+          }
+        }
+      },
+      "SAMPLESRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "样本ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "fileId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "文件ID",
+            "nullable": true
+          },
+          "sampleType": {
+            "type": "string",
+            "description": "样本类型",
+            "nullable": true
+          },
+          "speciesId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "物种ID",
+            "nullable": true
+          },
+          "identifyTaskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "识别任务ID",
+            "nullable": true
+          },
+          "candidate": {
+            "type": "string",
+            "description": "首选识别结果",
+            "nullable": true
+          }
+        }
+      },
+      "SORTIESRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "架次ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "sortieNo": {
+            "type": "string",
+            "description": "架次编号",
+            "nullable": true
+          },
+          "version": {
+            "type": "string",
+            "description": "计划版本",
+            "nullable": true
+          },
+          "startAt": {
+            "type": "string",
+            "description": "开始时间",
+            "nullable": true
+          },
+          "endAt": {
+            "type": "string",
+            "description": "结束时间",
+            "nullable": true
+          },
+          "imageIds": {
+            "type": "string",
+            "description": "影像文件ID",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "description": "现场总结",
+            "nullable": true
+          },
+          "anomaly": {
+            "type": "string",
+            "description": "异常说明",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "架次状态",
+            "nullable": true
+          },
+          "complete": {
+            "type": "integer",
+            "format": "int64",
+            "description": "材料齐全",
+            "nullable": true
+          }
+        }
+      },
+      "ACCEPTANCESRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "验收ID",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "任务ID",
+            "nullable": true
+          },
+          "version": {
+            "type": "string",
+            "description": "计划版本",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "验收状态",
+            "nullable": true
+          },
+          "submitterId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "提交人",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "description": "提交时间",
+            "nullable": true
+          },
+          "reviewerId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "验收人",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "type": "string",
+            "description": "验收时间",
+            "nullable": true
+          },
+          "opinion": {
+            "type": "string",
+            "description": "意见",
+            "nullable": true
+          },
+          "prevId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "上次验收ID",
+            "nullable": true
+          }
+        }
+      },
+      "splitRow": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "所属任务 ID"
+          }
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "areas": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "zones": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sites": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completedSites": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sorties": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Rows": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "按展示顺序返回的字段中文名"
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "records": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TASKSRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SITESRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GPSRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OBSERVATIONSRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SAMPLESRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SORTIESRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ACCEPTANCESRow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/splitRow"
+                    }
+                  ]
+                }
+              },
+              "page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "pageSize": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "totalPages": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        }
+      },
+      "Evidence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "executorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "executionType": {
+            "type": "string",
+            "enum": [
+              "GROUND",
+              "UAV"
+            ]
+          },
+          "planJson": {
+            "type": "string",
+            "nullable": true,
+            "description": "M7 发布时锁定的 JSON 字符串，含边界、路线、点位和材料要求"
+          },
+          "canReview": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usedException": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Acceptance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "submitterId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "reviewerId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "prevAcceptanceId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "taskSnapshotVer": {
+            "type": "string",
+            "nullable": true
+          },
+          "statusName": {
+            "type": "string",
+            "nullable": true
+          },
+          "opinion": {
+            "type": "string",
+            "nullable": true
+          },
+          "submitAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reviewAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "allRequiredSitesDone": {
+            "type": "boolean"
+          },
+          "exceptionApproved": {
+            "type": "boolean"
+          },
+          "materialComplete": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBMITTED",
+              "NEED_FIX",
+              "REJECTED",
+              "APPROVED",
+              "DRAFT"
+            ]
+          }
+        }
+      },
+      "AcceptancePage": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Acceptance"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "taskSnapshotVer": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "taskId"
+        ]
+      },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "NEED_FIX",
+              "REJECTED"
+            ]
+          },
+          "opinion": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ExceptionReview": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "opinion": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "status",
+          "opinion"
+        ]
+      }
+    }
+  }
+}

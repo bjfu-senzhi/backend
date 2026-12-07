@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.export.mapper.FieldReportMapper">
+  <!-- 't' is always the authoritative M7 task. Membership is checked even if the session is old. -->
+  <sql id="visibility">
+    t.is_deleted = 0
+    <if test="!s.global">
+      AND EXISTS (SELECT 1 FROM org_member m WHERE m.org_id=t.org_id AND m.user_id=#{s.userId}
+        AND m.status='ACTIVE' AND m.is_deleted=0
+        AND ((#{s.manager} AND m.duty='MANAGER')
+          OR (#{s.worker} AND t.executor_id=#{s.userId})))
+    </if>
+  </sql>
+  <sql id="tasks">
+    WITH tasks AS (SELECT t.* FROM field_task t WHERE <include refid="visibility"/>
+      <if test="q.taskId != null">AND t.id=#{q.taskId}</if>
+      <if test="q.orgId != null">AND t.org_id=#{q.orgId}</if>
+      <if test="q.areaId != null">AND t.work_area_id=#{q.areaId}</if>
+      <if test="q.zoneId != null">AND t.zone_id=#{q.zoneId}</if>
+      <if test="q.executorId != null">AND t.executor_id=#{q.executorId}</if>
+      <if test="q.executionType != null and q.executionType != ''">AND t.execution_type=#{q.executionType}</if>
+      <if test="q.fromDate != null">AND t.start_at &gt;= #{q.fromDate}</if>
+      <if test="q.toDate != null">AND t.start_at &lt; DATE_ADD(#{q.toDate}, INTERVAL 1 DAY)</if>
+      <if test="q.speciesId != null">
+        AND EXISTS (SELECT 1 FROM field_observation o WHERE o.task_id=t.id AND o.is_deleted=0
+          AND (o.unit_id=t.org_id OR o.unit_id IS NULL) AND o.species_id=#{q.speciesId})
+      </if>
+    )
+  </sql>
+  <sql id="observations">
+    SELECT o.* FROM tasks t JOIN field_observation o ON o.task_id=t.id AND o.is_deleted=0
+      AND (o.unit_id=t.org_id OR o.unit_id IS NULL)
+  </sql>
+  <sql id="checks">
+    SELECT g.* FROM tasks t JOIN field_gps_check_log g ON g.task_id=t.id AND g.is_deleted=0
+      AND (g.unit_id=t.org_id OR g.unit_id IS NULL)
+  </sql>
+  <sql id="sorties">
+    SELECT d.* FROM tasks t JOIN field_drone_sortie d ON d.task_id=t.id AND d.is_deleted=0
+      AND (d.unit_id=t.org_id OR d.unit_id IS NULL)
+  </sql>
+  <sql id="acceptances">
+    SELECT a.* FROM tasks t JOIN field_task_acceptance a ON a.task_id=t.id AND a.is_deleted=0
+      AND (a.unit_id=t.org_id OR a.unit_id IS NULL)
+  </sql>
+  <sql id="sampleJoin">
+    p.is_deleted=0 AND (p.observation_id=o.id OR
+      (p.observation_id IS NULL AND p.observer_id=o.executor_id AND FIND_IN_SET(p.id,o.media_sample_ids)))
+  </sql>
+  <sql id="sampleLinks">
+    SELECT o.task_id taskId, p.id FROM obs o JOIN bio_species_sample p ON <include refid="sampleJoin"/>
+    UNION
+    SELECT d.task_id taskId,p.id FROM flights d JOIN bio_species_sample p
+      ON p.is_deleted=0 AND p.observer_id=d.executor_id AND FIND_IN_SET(p.id,d.media_sample_ids)
+  </sql>
+  <sql id="evidence">
+    <include refid="tasks"/>,
+    obs AS (<include refid="observations"/>), gps AS (<include refid="checks"/>),
+    flights AS (<include refid="sorties"/>), revisions AS (<include refid="acceptances"/>),
+    links AS (<include refid="sampleLinks"/>),
+    planned AS (
+      SELECT t.id taskId, j.* FROM tasks t JOIN JSON_TABLE(t.plan_json,'$.sites[*]' COLUMNS (
+        id BIGINT PATH '$.id', seqNo INT PATH '$.seqNo', name VARCHAR(100) PATH '$.name',
+        lng DECIMAL(9,6) PATH '$.lng', lat DECIMAL(9,6) PATH '$.lat', requiredFlag INT PATH '$.required',
+        radiusM DECIMAL(10,2) PATH '$.radiusM', minPhotos INT PATH '$.minPhotoCount')) j ON TRUE
+    ),
+    siteProof AS (
+      SELECT j.*,
+        (SELECT COUNT(DISTINCT p.id) FROM obs o JOIN bio_species_sample p ON <include refid="sampleJoin"/>
+          WHERE o.task_id=j.taskId AND o.site_id=j.id AND o.task_snapshot_ver=t.snapshot_version
+          AND o.status IN ('SUBMITTED','APPROVED') AND p.sample_type='IMAGE') images,
+        EXISTS(SELECT 1 FROM obs o WHERE o.task_id=j.taskId AND o.site_id=j.id
+          AND o.task_snapshot_ver=t.snapshot_version AND o.status IN ('SUBMITTED','APPROVED')) observed,
+        EXISTS(SELECT 1 FROM gps g WHERE g.task_id=j.taskId AND g.site_id=j.id
+          AND g.created_at &gt;= t.published_at AND g.source='GPS_SYSTEM' AND g.is_gps_actual=1
+          AND g.is_manual_override=0 AND g.coordinate_system='WGS84' AND g.check_result='ARRIVED'
+          AND g.accuracy_meters BETWEEN 0 AND 100 AND g.measure_lng BETWEEN -180 AND 180
+          AND g.measure_lat BETWEEN -90 AND 90
+          AND ST_Distance_Sphere(POINT(g.measure_lng,g.measure_lat),POINT(j.lng,j.lat)) &lt;= j.radiusM) reached,
+        EXISTS(SELECT 1 FROM gps g WHERE g.task_id=j.taskId AND g.site_id=j.id
+          AND g.created_at &gt;= t.published_at AND g.exception_status='APPROVED') approvedException
+      FROM planned j JOIN tasks t ON t.id=j.taskId
+    ),
+    sites AS (SELECT sp.*, (observed AND images &gt;= minPhotos AND (reached OR approvedException)) complete
+              FROM siteProof sp),
+    sortieProof AS (
+      SELECT d.*, (d.status IN ('SUBMITTED','APPROVED') AND d.plan_version=t.snapshot_version
+        AND d.start_at IS NOT NULL AND d.end_at &gt; d.start_at AND LENGTH(TRIM(d.summary)) &gt; 0
+        AND EXISTS (SELECT 1 FROM sys_file f WHERE FIND_IN_SET(f.id,d.image_file_ids) AND f.is_deleted=0
+          AND f.media_category='IMAGE' AND (f.uploader_id=d.executor_id OR f.org_id=t.org_id))) complete
+      FROM flights d JOIN tasks t ON d.task_id=t.id)
+  </sql>
+  <sql id="stage">
+    CASE a.status WHEN 'APPROVED' THEN 'COMPLETED' WHEN 'SUBMITTED' THEN 'PENDING_ACCEPTANCE'
+      WHEN 'REJECTED' THEN 'NEED_FIX' WHEN 'NEED_FIX' THEN 'NEED_FIX' ELSE t.status END
+  </sql>
+  <sql id="dataset">
+    <choose>
+      <when test="kind == 'SITES'">
+        SELECT id,taskId,name,seqNo,lng,lat,'WGS84' coordinateSystem,'PLAN' source,requiredFlag,
+          radiusM,minPhotos,images,CASE WHEN reached THEN 'ARRIVED' WHEN approvedException THEN 'APPROVED_EXCEPTION'
+          ELSE 'UNVERIFIED' END arrival,complete FROM sites
+      </when>
+      <when test="kind == 'GPS'">
+        SELECT id,task_id taskId,site_id siteId,executor_id executorId,locate_time locateTime,measure_lng lng,
+          measure_lat lat,corrected_lng correctedLng,corrected_lat correctedLat,coordinate_system coordinateSystem,
+          source,accuracy_meters accuracy,check_result result,exception_status exceptionStatus,override_reason reason,
+          (SELECT r.reason FROM field_gps_exception_review r WHERE r.gps_check_id=gps.id) decisionReason FROM gps
+      </when>
+      <when test="kind == 'OBSERVATIONS'">
+        SELECT o.id,o.task_id taskId,o.site_id siteId,o.executor_id executorId,o.observe_at observedAt,
+          o.species_id speciesId,o.tentative_species species,o.quantity,o.habitat,o.lng,o.lat,'WGS84' coordinateSystem,
+          o.source,o.status,o.remark,(SELECT v.conclusion FROM exp_verification_request r JOIN biz_verification v
+            ON v.request_id=r.id WHERE r.observation_id=o.id AND r.is_deleted=0
+            ORDER BY v.reviewed_at DESC,v.id DESC LIMIT 1) expertConclusion FROM obs o
+      </when>
+      <when test="kind == 'SAMPLES'">
+        SELECT p.id,l.taskId,p.file_id fileId,p.sample_type sampleType,p.species_id speciesId,
+          i.id identifyTaskId,(SELECT CONCAT(IF(i.mock_flag=1,'[模拟] ',''),r.species_name) FROM ai_identify_result r
+            WHERE r.task_id=i.id AND r.is_deleted=0 ORDER BY r.rank_no,r.id LIMIT 1) candidate
+        FROM links l JOIN bio_species_sample p ON p.id=l.id
+        LEFT JOIN ai_identify_task i ON i.id=COALESCE(p.identify_task_id,(SELECT MAX(h.id)
+          FROM ai_identify_task h WHERE h.file_id=p.file_id AND h.user_id=p.observer_id AND h.status='SUCCESS' AND h.is_deleted=0))
+          AND i.is_deleted=0
+      </when>
+      <when test="kind == 'SORTIES'">
+        SELECT id,task_id taskId,sortie_no sortieNo,plan_version version,start_at startAt,end_at endAt,
+          image_file_ids imageIds,summary,anomaly_desc anomaly,status,COALESCE(complete,0) complete FROM sortieProof
+      </when>
+      <when test="kind == 'ACCEPTANCES'">
+        SELECT id,task_id taskId,task_snapshot_ver version,status,submitter_id submitterId,submit_at submittedAt,
+          reviewer_id reviewerId,review_at reviewedAt,opinion,prev_acceptance_id prevId FROM revisions
+      </when>
+      <otherwise>
+        SELECT t.id,t.id taskId,t.task_no taskNo,t.name,t.work_area_id areaId,t.zone_id zoneId,
+          t.execution_type executionType,t.start_at startAt,t.executor_id executorId,<include refid="stage"/> status,
+          t.snapshot_version version FROM tasks t LEFT JOIN revisions a ON a.id=(SELECT MAX(r.id) FROM revisions r
+            WHERE r.task_id=t.id AND r.task_snapshot_ver=t.snapshot_version)
+      </otherwise>
+    </choose>
+  </sql>
+  <select id="rows" resultType="java.util.LinkedHashMap">
+    <include refid="evidence"/> SELECT d.* FROM (<include refid="dataset"/>) d
+    ORDER BY d.taskId DESC,d.id DESC LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="count" resultType="long">
+    <include refid="evidence"/> SELECT COUNT(*) FROM (<include refid="dataset"/>) d
+  </select>
+  <select id="summary" resultType="java.util.LinkedHashMap">
+    <include refid="evidence"/> SELECT COUNT(*) tasks,COUNT(DISTINCT work_area_id) areas,COUNT(DISTINCT zone_id) zones,
+      (SELECT COUNT(*) FROM sites) sites,(SELECT COUNT(*) FROM sites WHERE complete=1) completedSites,
+      (SELECT COUNT(*) FROM obs) observations,(SELECT COUNT(DISTINCT id) FROM links) samples,
+      (SELECT COUNT(*) FROM flights) sorties FROM tasks
+  </select>
+  <select id="plan" resultType="java.util.LinkedHashMap">
+    <include refid="tasks"/> SELECT id,org_id orgId,executor_id executorId,snapshot_version version,execution_type executionType,
+      name,status,CAST(plan_json AS CHAR) planJson,
+      (#{s.global} OR (#{s.manager} AND EXISTS (SELECT 1 FROM org_member m WHERE m.org_id=t.org_id
+        AND m.user_id=#{s.userId} AND m.is_deleted=0 AND m.status='ACTIVE' AND m.duty='MANAGER'))) canReview
+      FROM tasks t WHERE id=#{q.taskId}
+  </select>
+  <select id="readiness" resultType="java.util.LinkedHashMap">
+    <include refid="evidence"/> SELECT
+      (SELECT COUNT(*) FROM sites) plannedSites,
+      (SELECT COUNT(*) FROM sites WHERE requiredFlag=1 AND COALESCE(complete,0)=0) missingSites,
+      (SELECT COUNT(*) FROM sites WHERE observed=1) observedSites,
+      (SELECT COUNT(*) FROM sites WHERE requiredFlag=1 AND NOT reached AND approvedException) exceptionsUsed,
+      (SELECT COUNT(*) FROM gps g JOIN tasks t ON t.id=g.task_id WHERE g.created_at &gt;= t.published_at
+        AND g.exception_status='PENDING') pendingExceptions,
+      (SELECT COUNT(*) FROM sortieProof d JOIN tasks t ON t.id=d.task_id WHERE d.plan_version=t.snapshot_version) flights,
+      (SELECT COUNT(*) FROM sortieProof d JOIN tasks t ON t.id=d.task_id WHERE d.plan_version=t.snapshot_version
+        AND COALESCE(d.complete,0)=0) incompleteFlights
+  </select>
+</mapper>

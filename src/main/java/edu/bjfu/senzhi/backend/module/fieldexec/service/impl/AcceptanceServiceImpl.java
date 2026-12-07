@@ -8,8 +8,8 @@ import edu.bjfu.senzhi.backend.module.fieldexec.dto.AcceptanceReviewRequest;
 import edu.bjfu.senzhi.backend.module.fieldexec.dto.AcceptanceSubmitRequest;
 import edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance;
 import edu.bjfu.senzhi.backend.module.fieldexec.enums.AcceptanceStatus;
-import edu.bjfu.senzhi.backend.module.fieldexec.mapper.GpsCheckLogMapper;
-import edu.bjfu.senzhi.backend.module.fieldexec.mapper.FieldObservationMapper;
+import edu.bjfu.senzhi.backend.module.export.dto.FieldScope;
+import edu.bjfu.senzhi.backend.module.export.service.FieldReportService;
 import edu.bjfu.senzhi.backend.module.fieldexec.mapper.TaskAcceptanceMapper;
 import edu.bjfu.senzhi.backend.module.fieldexec.service.AcceptanceService;
 import edu.bjfu.senzhi.backend.module.fieldexec.vo.AcceptanceVO;
@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 成果验收服务实现。
@@ -28,22 +29,16 @@ import java.util.List;
  * 服务端自行核验，不轻信前端传入值。退回需补正时新建一条记录并指向上一条，
  * 保留完整提交历史。</p>
  *
- * <p>说明：必到点总数来自 M7 任务快照，当前 M7 表未建，暂以"存在 GPS 实测到达记录 +
- * 已提交观察记录"作为完整性依据；M7 就绪后可在此接入真实必到点数量。</p>
  */
 @Service
 public class AcceptanceServiceImpl implements AcceptanceService {
 
     private final TaskAcceptanceMapper mapper;
-    private final GpsCheckLogMapper gpsCheckMapper;
-    private final FieldObservationMapper observationMapper;
+    private final FieldReportService reports;
 
-    public AcceptanceServiceImpl(TaskAcceptanceMapper mapper,
-                                  GpsCheckLogMapper gpsCheckMapper,
-                                  FieldObservationMapper observationMapper) {
+    public AcceptanceServiceImpl(TaskAcceptanceMapper mapper, FieldReportService reports) {
         this.mapper = mapper;
-        this.gpsCheckMapper = gpsCheckMapper;
-        this.observationMapper = observationMapper;
+        this.reports = reports;
     }
 
     @Override
@@ -53,42 +48,32 @@ public class AcceptanceServiceImpl implements AcceptanceService {
             throw new BizException(ErrorCode.BAD_REQUEST, "taskId 不能为空");
         }
 
-        // 服务端核验完整性（不轻信前端传值）
-        long arrived = gpsCheckMapper.countArrivedByTask(request.getTaskId());
-        long observations = observationMapper.countSubmittedByTask(request.getTaskId());
-
-        boolean exceptionApproved = Boolean.TRUE.equals(request.getExceptionApproved());
-        if (Boolean.TRUE.equals(request.getExceptionApproved())
-                && (request.getExceptionProof() == null || request.getExceptionProof().trim().isEmpty())) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "声明例外批准时必须提供例外凭据");
+        if (request.getRemark() != null && request.getRemark().length() > 1000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "现场总结限 1000 字");
         }
-
-        boolean allRequiredSitesDone = arrived > 0;
-        if (!allRequiredSitesDone && !exceptionApproved) {
-            throw new BizException(ErrorCode.CONFLICT,
-                    "尚无必到点的 GPS 实测到达记录，且未提供管理者批准的例外，不能提交验收");
+        mapper.lockTask(request.getTaskId());
+        Map<String,Object> plan = reports.evidence(request.getTaskId());
+        requireEligibleTask(plan);
+        requireComplete(plan);
+        if (request.getTaskSnapshotVer() != null && !request.getTaskSnapshotVer().equals(plan.get("version"))) {
+            throw new BizException(ErrorCode.CONFLICT, "计划版本已变化，请刷新");
         }
-        boolean materialComplete = observations > 0;
-        if (!materialComplete) {
-            throw new BizException(ErrorCode.CONFLICT, "现场观察材料未提交，不能提交验收");
-        }
-
-        // 保留提交历史：新版本指向上一版
         TaskAcceptance latest = mapper.selectLatestByTask(request.getTaskId());
-        boolean resubmit = latest != null
-                && (AcceptanceStatus.NEED_FIX.getCode().equals(latest.getStatus())
-                    || AcceptanceStatus.REJECTED.getCode().equals(latest.getStatus()));
-
+        boolean resubmit = latest != null;
+        if (resubmit && plan.get("version").equals(latest.getTaskSnapshotVer())
+                && !"NEED_FIX".equals(latest.getStatus()) && !"REJECTED".equals(latest.getStatus())) {
+            throw new BizException(ErrorCode.CONFLICT, "已提交或通过的任务不能重复提交");
+        }
         TaskAcceptance entity = new TaskAcceptance();
         entity.setTaskId(request.getTaskId());
-        entity.setTaskSnapshotVer(request.getTaskSnapshotVer());
+        entity.setTaskSnapshotVer((String)plan.get("version"));
         entity.setSubmitterId(submitterId);
-        entity.setUnitId(request.getUnitId());
+        entity.setUnitId(((Number)plan.get("orgId")).longValue());
         entity.setStatus(AcceptanceStatus.SUBMITTED.getCode());
         entity.setSubmitAt(LocalDateTime.now());
-        entity.setAllRequiredSitesDone(allRequiredSitesDone ? 1 : 0);
-        entity.setExceptionApproved(exceptionApproved ? 1 : 0);
-        entity.setMaterialComplete(materialComplete ? 1 : 0);
+        entity.setAllRequiredSitesDone(Boolean.TRUE.equals(plan.get("usedException")) ? 0 : 1);
+        entity.setExceptionApproved(Boolean.TRUE.equals(plan.get("usedException")) ? 1 : 0);
+        entity.setMaterialComplete(1);
         entity.setOpinion(request.getRemark());
         entity.setPrevAcceptanceId(resubmit ? latest.getId() : null);
         mapper.insert(entity);
@@ -115,6 +100,26 @@ public class AcceptanceServiceImpl implements AcceptanceService {
         if (entity == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "验收记录不存在");
         }
+        mapper.lockTask(entity.getTaskId());
+        Map<String,Object> plan = reports.evidence(entity.getTaskId());
+        checkUnit(entity, plan);
+        if (!Boolean.TRUE.equals(plan.get("canReview"))) {
+            throw new BizException(ErrorCode.FORBIDDEN, "需要本单位管理权限");
+        }
+        TaskAcceptance latest = mapper.selectLatestByTask(entity.getTaskId());
+        if (latest == null || !id.equals(latest.getId())) {
+            throw new BizException(ErrorCode.CONFLICT, "只可审核最近一次提交");
+        }
+        if (request.getOpinion() != null && request.getOpinion().length() > 1000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "验收意见限 1000 字");
+        }
+        if (target == AcceptanceStatus.APPROVED) {
+            requireEligibleTask(plan);
+            requireComplete(plan);
+            if (!plan.get("version").equals(entity.getTaskSnapshotVer())) {
+                throw new BizException(ErrorCode.CONFLICT, "验收版本与当前计划不一致");
+            }
+        }
         if (!AcceptanceStatus.SUBMITTED.getCode().equals(entity.getStatus())) {
             throw new BizException(ErrorCode.CONFLICT, "只有已提交的验收记录才能审核");
         }
@@ -123,19 +128,38 @@ public class AcceptanceServiceImpl implements AcceptanceService {
         entity.setReviewerId(reviewerId);
         entity.setReviewAt(LocalDateTime.now());
         entity.setOpinion(request.getOpinion());
-        mapper.update(entity);
+        if (mapper.update(entity) != 1) {
+            throw new BizException(ErrorCode.CONFLICT, "该验收记录已被审核，请刷新");
+        }
         return toVO(entity);
     }
 
     @Override
-    public PageResult<AcceptanceVO> page(AcceptanceQuery query, Long unitId, boolean admin) {
-        long total = mapper.countPage(query, unitId, admin);
+    @Transactional(rollbackFor = Exception.class)
+    public void resolveException(long taskId, long id, AcceptanceReviewRequest request) {
+        mapper.lockTask(taskId);
+        Map<String,Object> plan = reports.plan(taskId);
+        if (!Boolean.TRUE.equals(plan.get("canReview"))) throw new BizException(ErrorCode.FORBIDDEN);
+        if (request == null || (!"APPROVED".equals(request.getStatus()) && !"REJECTED".equals(request.getStatus()))
+                || request.getOpinion() == null || request.getOpinion().trim().isEmpty() || request.getOpinion().length() > 1000) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "请选择例外结论并填写 1 至 1000 字的原因");
+        }
+        if (mapper.resolveException(taskId, id, request.getStatus()) != 1) {
+            throw new BizException(ErrorCode.CONFLICT, "当前任务没有这条待处理例外");
+        }
+        mapper.recordExceptionDecision(id, FieldScope.current().getUserId(), request.getStatus(), request.getOpinion().trim());
+    }
+
+    @Override
+    public PageResult<AcceptanceVO> page(AcceptanceQuery query) {
+        FieldScope scope = FieldScope.current();
+        long total = mapper.countPage(query, scope);
         if (total == 0) {
             return PageResult.of(Collections.emptyList(), 0L, query.getSafePage(), query.getSafePageSize());
         }
         int page = query.resolveValidPage(total);
         query.setPage(page);
-        List<TaskAcceptance> rows = mapper.selectPage(query, unitId, admin);
+        List<TaskAcceptance> rows = mapper.selectPage(query, scope);
         List<AcceptanceVO> records = new ArrayList<>(rows.size());
         for (TaskAcceptance row : rows) {
             records.add(toVO(row));
@@ -144,15 +168,31 @@ public class AcceptanceServiceImpl implements AcceptanceService {
     }
 
     @Override
-    public AcceptanceVO detail(Long id, Long unitId, boolean admin) {
+    public AcceptanceVO detail(Long id) {
         TaskAcceptance entity = mapper.selectById(id);
         if (entity == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "验收记录不存在");
         }
-        if (!admin && unitId != null && !unitId.equals(entity.getUnitId())) {
-            throw new BizException(ErrorCode.FORBIDDEN, "无权查看其他单位的验收记录");
-        }
+        checkUnit(entity, reports.plan(entity.getTaskId()));
         return toVO(entity);
+    }
+
+    private void checkUnit(TaskAcceptance row, Map<String,Object> plan) {
+        if (row.getUnitId() != null && row.getUnitId().longValue() != ((Number)plan.get("orgId")).longValue()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "验收记录不属于该任务单位");
+        }
+    }
+
+    private void requireEligibleTask(Map<String,Object> plan) {
+        String status = (String)plan.get("status");
+        if ("DRAFT".equals(status) || "CANCELLED".equals(status) || "COMPLETED".equals(status)) {
+            throw new BizException(ErrorCode.CONFLICT, "当前任务状态不能提交或通过验收");
+        }
+    }
+
+    private void requireComplete(Map<String,Object> plan) {
+        List<?> blockers = (List<?>)plan.get("blockers");
+        if (!blockers.isEmpty()) throw new BizException(ErrorCode.CONFLICT, blockers.toString());
     }
 
     private AcceptanceVO toVO(TaskAcceptance e) {

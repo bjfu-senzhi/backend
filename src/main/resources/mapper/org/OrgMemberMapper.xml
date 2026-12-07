@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.org.mapper.OrgMemberMapper">
+
+    <resultMap id="MemberResultMap" type="edu.bjfu.senzhi.backend.module.org.entity.OrgMember">
+        <id column="id" property="id"/>
+        <result column="org_id" property="orgId"/>
+        <result column="user_id" property="userId"/>
+        <result column="duty" property="duty"/>
+        <result column="status" property="status"/>
+        <result column="is_deleted" property="isDeleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="MemberWhere">
+        <where>
+            m.org_id = #{orgId}
+            AND m.is_deleted = 0
+            <if test="q.keyword != null and q.keyword != ''">
+                AND CAST(m.user_id AS CHAR) LIKE CONCAT('%', #{q.keyword}, '%')
+            </if>
+            <if test="q.duty != null and q.duty != ''">
+                AND m.duty = #{q.duty}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND m.status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.org.vo.OrgMemberVO">
+        SELECT m.id, m.org_id, o.name AS org_name, m.user_id, m.duty,
+               m.status, m.created_at
+        FROM org_member m
+        INNER JOIN org_organization o ON o.id = m.org_id AND o.is_deleted = 0
+        <include refid="MemberWhere"/>
+        ORDER BY m.id ASC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(1)
+        FROM org_member m
+        <include refid="MemberWhere"/>
+    </select>
+
+    <select id="selectById" resultMap="MemberResultMap">
+        SELECT id, org_id, user_id, duty, status, is_deleted, created_at, updated_at
+        FROM org_member
+        WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectActiveByOrgAndUser" resultMap="MemberResultMap">
+        SELECT id, org_id, user_id, duty, status, is_deleted, created_at, updated_at
+        FROM org_member
+        WHERE org_id = #{orgId} AND user_id = #{userId}
+          AND status = 'ACTIVE' AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveOrgIdsByUser" resultType="long">
+        SELECT DISTINCT org_id
+        FROM org_member
+        WHERE user_id = #{userId} AND status = 'ACTIVE' AND is_deleted = 0
+        ORDER BY org_id
+    </select>
+
+    <select id="selectActiveManagedOrgIdsByUser" resultType="long">
+        SELECT DISTINCT org_id
+        FROM org_member
+        WHERE user_id = #{userId} AND duty = 'MANAGER'
+          AND status = 'ACTIVE' AND is_deleted = 0
+        ORDER BY org_id
+    </select>
+
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.org.entity.OrgMember"
+            useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO org_member (org_id, user_id, duty, status, is_deleted)
+        VALUES (#{orgId}, #{userId}, #{duty}, #{status}, 0)
+    </insert>
+
+    <update id="update" parameterType="edu.bjfu.senzhi.backend.module.org.entity.OrgMember">
+        UPDATE org_member
+        SET duty = #{duty}, status = #{status}
+        WHERE id = #{id} AND org_id = #{orgId} AND is_deleted = 0
+    </update>
+
+    <update id="reactivate">
+        UPDATE org_member
+        SET duty = #{duty}, status = #{status}, is_deleted = 0
+        WHERE org_id = #{orgId} AND user_id = #{userId} AND is_deleted = 1
+    </update>
+
+    <update id="markDeleted">
+        UPDATE org_member
+        SET is_deleted = 1, status = 'INACTIVE'
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <select id="countActiveManagers" resultType="long">
+        SELECT COUNT(1)
+        FROM org_member
+        WHERE org_id = #{orgId} AND duty = 'MANAGER'
+          AND status = 'ACTIVE' AND is_deleted = 0
+    </select>
+</mapper>
