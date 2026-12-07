@@ -59,8 +59,8 @@ public class SampleController {
     /** 样本统计：总量、图像/音频、待鉴定与按物种明细。 */
     @GetMapping("/stats")
     public Result<SampleStatsVO> stats(@RequestParam(value = "speciesIds", required = false) List<Long> speciesIds) {
-        AuthContext.requireLoginUser();
-        return Result.ok(sampleService.stats(speciesIds));
+        LoginUser user = AuthContext.requireLoginUser();
+        return Result.ok(sampleService.stats(speciesIds, user.getUserId(), isAdmin(user)));
     }
 
     /** 样本详情。 */

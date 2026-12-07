@@ -158,7 +158,7 @@
 }
 ```
 
-传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。`speciesName` 经 `SpeciesReadService` 批量补齐，该接口不可用时仅缺名称、不影响计数。统计口径为 `COUNT(DISTINCT id)`，逻辑删除不计入。
+统计与列表使用同一数据范围：普通用户只统计本人（`created_by`）创建的样本，`SYS_ADMIN`/`SUPER_ADMIN` 统计全量，因此普通用户的卡片数与列表 `total` 一致。传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。`speciesName` 经 `SpeciesReadService` 批量补齐，该接口不可用时仅缺名称、不影响计数。统计口径为 `COUNT(DISTINCT id)`，逻辑删除不计入。
 
 ## 5. 待对齐事项
 

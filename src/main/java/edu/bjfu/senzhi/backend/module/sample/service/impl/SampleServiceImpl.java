@@ -193,17 +193,17 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
     }
 
     @Override
-    public SampleStatsVO stats(List<Long> speciesIds) {
+    public SampleStatsVO stats(List<Long> speciesIds, Long userId, boolean admin) {
         SampleStatsVO vo = new SampleStatsVO();
-        vo.setTotalCount(sampleMapper.countAll());
-        vo.setImageCount(sampleMapper.countByType(SampleType.IMAGE.getCode()));
-        vo.setAudioCount(sampleMapper.countByType(SampleType.AUDIO.getCode()));
-        vo.setPendingCount(sampleMapper.countPending());
+        vo.setTotalCount(sampleMapper.countAll(userId, admin));
+        vo.setImageCount(sampleMapper.countByType(SampleType.IMAGE.getCode(), userId, admin));
+        vo.setAudioCount(sampleMapper.countByType(SampleType.AUDIO.getCode(), userId, admin));
+        vo.setPendingCount(sampleMapper.countPending(userId, admin));
 
         Map<Long, long[]> grouped = new LinkedHashMap<>();
         Long pendingImage = 0L;
         Long pendingAudio = 0L;
-        for (Map<String, Object> row : sampleMapper.countGroupBySpeciesAndType()) {
+        for (Map<String, Object> row : sampleMapper.countGroupBySpeciesAndType(userId, admin)) {
             Long speciesId = toLong(row.get("speciesId"));
             String sampleType = String.valueOf(row.get("sampleType"));
             long count = toLong(row.get("cnt")) == null ? 0L : toLong(row.get("cnt"));

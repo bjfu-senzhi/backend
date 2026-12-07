@@ -9,6 +9,13 @@
         observer_id, collected_at, remark, created_by, is_deleted, created_at, updated_at
     </sql>
 
+    <!-- 统计口径的数据范围：普通用户只统计本人创建的数据，系统管理员统计全量。 -->
+    <sql id="Scope_Filter">
+        <if test="!admin">
+            AND created_by = #{userId}
+        </if>
+    </sql>
+
     <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.sample.entity.SpeciesSample"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO bio_species_sample
@@ -87,21 +94,25 @@
 
     <select id="countAll" resultType="long">
         SELECT COUNT(DISTINCT id) FROM bio_species_sample WHERE is_deleted = 0
+        <include refid="Scope_Filter"/>
     </select>
 
     <select id="countPending" resultType="long">
         SELECT COUNT(DISTINCT id) FROM bio_species_sample WHERE is_deleted = 0 AND species_id IS NULL
+        <include refid="Scope_Filter"/>
     </select>
 
     <select id="countByType" resultType="long">
         SELECT COUNT(DISTINCT id) FROM bio_species_sample
         WHERE is_deleted = 0 AND sample_type = #{sampleType}
+        <include refid="Scope_Filter"/>
     </select>
 
     <select id="countGroupBySpeciesAndType" resultType="java.util.LinkedHashMap">
         SELECT species_id AS speciesId, sample_type AS sampleType, COUNT(DISTINCT id) AS cnt
         FROM bio_species_sample
         WHERE is_deleted = 0
+        <include refid="Scope_Filter"/>
         GROUP BY species_id, sample_type
         ORDER BY species_id IS NULL DESC, species_id ASC
     </select>

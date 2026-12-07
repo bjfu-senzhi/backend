@@ -31,5 +31,5 @@ public interface SampleService {
     /**
      * 样本统计。传入 speciesIds 时按给定顺序为每个物种补齐 0 值行（植物无音频返回 0）。
      */
-    SampleStatsVO stats(List<Long> speciesIds);
+    SampleStatsVO stats(List<Long> speciesIds, Long userId, boolean admin);
 }
