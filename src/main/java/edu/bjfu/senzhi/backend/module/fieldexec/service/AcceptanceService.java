@@ -15,7 +15,9 @@ public interface AcceptanceService {
     /** 管理者审核：通过或退回需补正；退回保留历史。 */
     AcceptanceVO review(Long id, AcceptanceReviewRequest request, Long reviewerId);
 
-    PageResult<AcceptanceVO> page(AcceptanceQuery query, Long unitId, boolean admin);
+    void resolveException(long taskId, long id, AcceptanceReviewRequest request);
 
-    AcceptanceVO detail(Long id, Long unitId, boolean admin);
+    PageResult<AcceptanceVO> page(AcceptanceQuery query);
+
+    AcceptanceVO detail(Long id);
 }

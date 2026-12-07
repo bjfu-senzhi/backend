@@ -10,6 +10,22 @@
         material_complete, opinion, prev_acceptance_id, is_deleted, created_at, updated_at
     </sql>
 
+    <select id="lockTask" resultType="long">
+        SELECT id FROM field_task WHERE id=#{taskId} AND is_deleted=0 FOR UPDATE
+    </select>
+
+    <update id="resolveException">
+        UPDATE field_gps_check_log g JOIN field_task t ON t.id=g.task_id
+        SET g.exception_status=#{decision}
+        WHERE g.id=#{id} AND t.id=#{taskId} AND (g.unit_id=t.org_id OR g.unit_id IS NULL)
+          AND g.created_at &gt;= t.published_at AND g.is_deleted=0 AND g.exception_status='PENDING'
+    </update>
+
+    <insert id="recordExceptionDecision">
+        INSERT INTO field_gps_exception_review(gps_check_id,reviewer_id,decision,reason)
+        VALUES(#{id},#{reviewer},#{decision},#{reason})
+    </insert>
+
     <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO field_task_acceptance
@@ -26,7 +42,7 @@
         UPDATE field_task_acceptance
         SET reviewer_id = #{reviewerId}, status = #{status}, review_at = #{reviewAt},
             opinion = #{opinion}
-        WHERE id = #{id} AND is_deleted = 0
+        WHERE id = #{id} AND is_deleted = 0 AND status = 'SUBMITTED'
     </update>
 
     <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.fieldexec.entity.TaskAcceptance">
@@ -40,15 +56,15 @@
         FROM field_task_acceptance
         WHERE task_id = #{taskId} AND is_deleted = 0
         ORDER BY id DESC
-        LIMIT 1
+        LIMIT 1 FOR UPDATE
     </select>
 
     <sql id="Page_Where">
         <where>
             a.is_deleted = 0
-            <if test="!admin and unitId != null">
-                AND a.unit_id = #{unitId}
-            </if>
+            AND EXISTS (SELECT 1 FROM field_task t WHERE t.id=a.task_id
+                AND (a.unit_id=t.org_id OR a.unit_id IS NULL)
+                AND <include refid="edu.bjfu.senzhi.backend.module.export.mapper.FieldReportMapper.visibility"/>)
             <if test="q.taskId != null">
                 AND a.task_id = #{q.taskId}
             </if>
