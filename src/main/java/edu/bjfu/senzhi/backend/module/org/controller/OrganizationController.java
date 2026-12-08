@@ -26,7 +26,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 
-/** 单位与单位成员接口（M7）。 */
+/**
+ * 单位与单位成员接口。
+ *
+ * <p>答辩理解提示：Controller 只做三件事：
+ * 1. 告诉 Spring 这个类处理哪些 URL；
+ * 2. 接收前端传来的查询参数或 JSON；
+ * 3. 调用 Service，并把结果包装成统一响应。</p>
+ */
 @RestController
 @RequestMapping("/api/field/orgs")
 @RequireLogin
@@ -39,6 +46,13 @@ public class OrganizationController {
         this.accessService = accessService;
     }
 
+    /**
+     * 查询单位分页列表。
+     *
+     * <p>GET /api/field/orgs?page=1&pageSize=10&keyword=北京</p>
+     * <p>query 会自动接收 page、pageSize、keyword、status 等参数。
+     * accessService.requireCurrent() 会算出当前用户能看哪些单位。</p>
+     */
     @GetMapping
     public Result<PageResult<OrganizationVO>> page(@Valid OrgQuery query) {
         return Result.ok(orgService.pageOrganizations(query, accessService.requireCurrent()));
@@ -49,12 +63,19 @@ public class OrganizationController {
         return Result.ok(orgService.organizationDetail(id, accessService.requireCurrent()));
     }
 
+    /** 新建单位：只有超级管理员和系统管理员可以访问。 */
     @PostMapping
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
     public Result<Long> create(@Valid @RequestBody OrgSaveRequest request) {
         return Result.ok("单位创建成功", orgService.createOrganization(request));
     }
 
+    /**
+     * 修改单位。
+     *
+     * @param id URL 中 /orgs/{id} 的 id
+     * @param request 前端 JSON 请求体
+     */
     @PutMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
     public Result<Void> update(@PathVariable Long id,
@@ -63,6 +84,7 @@ public class OrganizationController {
         return Result.ok("单位修改成功", null);
     }
 
+    /** 停用单位。本系统不直接物理删除单位。 */
     @DeleteMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
     public Result<Void> delete(@PathVariable Long id) {

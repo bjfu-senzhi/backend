@@ -26,6 +26,13 @@ public final class GeoBoundarySupport {
 
     private GeoBoundarySupport() {}
 
+    /**
+     * 校验并标准化 GeoJSON 多边形。
+     *
+     * <p>简单理解：前端传来的边界不能直接相信。
+     * 本方法检查类型、坐标范围、闭合顶点、面积和自交，
+     * 最后返回一个可以直接保存的 Polygon JSON。</p>
+     */
     public static String normalizePolygon(String json) {
         JsonNode root = readObject(json, "边界必须是 GeoJSON Polygon");
         if (!"Polygon".equalsIgnoreCase(root.path("type").asText())) {
@@ -135,14 +142,17 @@ public final class GeoBoundarySupport {
         return GeoShape.polygon(polygonPoints(readObject(area.getBoundaryJson(), "区域边界不能为空")));
     }
 
+    /** 判断 inner 是否完全位于 outer 内，例如分区是否位于父作业区内。 */
     public static boolean contains(WorkArea outer, WorkArea inner) {
         return shape(outer).contains(shape(inner));
     }
 
+    /** 判断两个区域是否重叠。 */
     public static boolean overlaps(WorkArea first, WorkArea second) {
         return shape(first).overlaps(shape(second));
     }
 
+    /** 判断一个 WGS84 点是否在区域内，例如计划点是否越界。 */
     public static boolean containsPoint(WorkArea area, BigDecimal lng, BigDecimal lat) {
         return shape(area).containsPoint(
                 toDouble(lng, "经度不能为空"), toDouble(lat, "纬度不能为空"));

@@ -38,7 +38,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** 任务计划、计划点与发布快照服务实现。 */
+/**
+ * 任务计划业务层。
+ *
+ * <p>答辩重点：本类是最能体现业务规则的地方。
+ * 创建任务、校验计划、发布快照、重新分派和取消都在这里完成。</p>
+ */
 @Service
 public class TaskPlanServiceImpl implements TaskPlanService {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -144,6 +149,21 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         replaceSites(existing, request.getSites());
     }
 
+    /**
+     * 发布任务。
+     *
+     * <p>这是一个完整业务事务，执行顺序如下：
+     * 1. 必须是未发布草稿；
+     * 2. 当前用户必须能管理该单位；
+     * 3. 读取计划点、作业区和分区；
+     * 4. 校验时间、人员、点位和无人机计划；
+     * 5. 生成 V1/V2... 版本和 JSON 快照；
+     * 6. 条件更新数据库；
+     * 7. 给执行人员发通知；
+     * 8. 返回任务详情。</p>
+     *
+     * <p>@Transactional 表示第 6、7 步只要任意一步失败，整个发布操作都会回滚。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TaskPlanVO publish(Long id, OrgAccessScope scope) {
@@ -474,6 +494,12 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         }
     }
 
+    /**
+     * 生成发布快照。
+     *
+     * <p>快照就是“把发布这一刻的完整计划复制一份”。以后区域或任务表发生变化，
+     * 已发布任务仍能根据快照还原。快照最终保存到 field_task.plan_json。</p>
+     */
     private String buildSnapshot(FieldTask task, WorkArea area, WorkArea selected,
                                  List<SurveySite> sites, String version) {
         try {

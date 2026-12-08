@@ -192,6 +192,11 @@
           AND status = 'DRAFT' AND snapshot_version IS NULL
     </update>
 
+    <!--
+      发布任务并保存快照。
+      WHERE 中再次检查 DRAFT 和 snapshot_version IS NULL：
+      如果两个管理员同时发布，只有一个 UPDATE 能成功，另一个返回冲突。
+    -->
     <update id="publish">
         UPDATE field_task
         SET status = 'PENDING_ACCEPT',
@@ -203,6 +208,7 @@
           AND status = 'DRAFT' AND snapshot_version IS NULL
     </update>
 
+    <!-- 重新分派：只允许待接收或待开始状态。 -->
     <update id="reassign">
         UPDATE field_task
         SET executor_id = #{executorId},
@@ -211,6 +217,7 @@
           AND status IN ('PENDING_ACCEPT', 'PENDING_START')
     </update>
 
+    <!-- 取消：只允许草稿、待接收、待开始状态。 -->
     <update id="cancel">
         UPDATE field_task
         SET status = 'CANCELLED',
@@ -219,6 +226,7 @@
           AND status IN ('DRAFT', 'PENDING_ACCEPT', 'PENDING_START')
     </update>
 
+    <!-- 本系统使用逻辑删除：数据仍在表中，只是 is_deleted 变成 1。 -->
     <update id="markDeleted">
         UPDATE field_task
         SET is_deleted = 1

@@ -40,6 +40,7 @@
             AND (task.work_area_id = a.id OR task.zone_id = a.id)) AS task_count
     </sql>
 
+    <!-- 作业区分页条件：按单位权限、项目、父区域、关键词、状态和类型筛选。 -->
     <sql id="PageWhere">
         <where>
             a.is_deleted = 0
@@ -73,6 +74,7 @@
         </where>
     </sql>
 
+    <!-- 查询当前页的区域，同时用子查询统计子分区数和任务数。 -->
     <select id="selectPage" resultType="edu.bjfu.senzhi.backend.module.workarea.vo.WorkAreaVO">
         SELECT <include refid="AreaColumns"/>
         FROM field_work_area a
@@ -156,6 +158,7 @@
         WHERE id = #{id} AND is_deleted = 0
     </update>
 
+    <!-- 区域已有任务时业务层会拒绝调用；这里本身只执行逻辑删除。 -->
     <update id="markDeleted">
         UPDATE field_work_area
         SET is_deleted = 1, status = 'INACTIVE'

@@ -4,7 +4,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 当前登录账号在 M7 中可见、可管理的单位范围。 */
+/**
+ * 当前登录用户的数据范围。
+ *
+ * <p>可以把它理解成一张“权限通行证”：
+ * globalAdmin 表示能看全平台；
+ * orgIds 表示能读哪些单位；
+ * managedOrgIds 表示能修改哪些单位。</p>
+ */
 public final class OrgAccessScope {
     private final Long userId;
     private final boolean globalAdmin;
@@ -35,10 +42,12 @@ public final class OrgAccessScope {
     public Set<Long> getOrgIds() { return orgIds; }
     public Set<Long> getManagedOrgIds() { return managedOrgIds; }
 
+    /** 能读取该单位的数据。全局管理员，或该单位在用户单位集合中。 */
     public boolean canReadOrg(Long orgId) {
         return globalAdmin || (orgId != null && orgIds.contains(orgId));
     }
 
+    /** 能修改该单位的数据。全局管理员，或该用户是该单位的有效管理者。 */
     public boolean canManageOrg(Long orgId) {
         return globalAdmin
                 || (orgManager && orgId != null && managedOrgIds.contains(orgId));
