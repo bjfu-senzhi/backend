@@ -182,6 +182,12 @@ TaskPlanController.publish
 
 > 发布后的计划不能直接改，否则现场人员看到的内容和最后验收依据会发生变化。
 
+代码中的状态判断也已经拆成容易读的方法：
+
+- `isUnpublishedDraft(task)`：是不是未发布草稿。
+- `canReassign(task)`：能不能重新分派。
+- `canCancel(task)`：能不能取消。
+
 ---
 
 ## 5. 单位数据隔离怎么解释

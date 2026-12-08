@@ -192,8 +192,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
         requireManage(task.getOrgId(), scope);
-        if (!"PENDING_ACCEPT".equals(task.getStatus())
-                && !"PENDING_START".equals(task.getStatus())) {
+        if (!canReassign(task)) {
             throw new BizException(ErrorCode.CONFLICT, "只有待接收或待开始的任务可以重新分派");
         }
         if (request == null || request.getExecutorId() == null) {
@@ -226,9 +225,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
         requireManage(task.getOrgId(), scope);
-        if (!"DRAFT".equals(task.getStatus())
-                && !"PENDING_ACCEPT".equals(task.getStatus())
-                && !"PENDING_START".equals(task.getStatus())) {
+        if (!canCancel(task)) {
             throw new BizException(ErrorCode.CONFLICT,
                     "只有草稿、待接收或待开始的任务可以取消");
         }
@@ -616,10 +613,32 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (task == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
-        if (!"DRAFT".equals(task.getStatus()) || task.getSnapshotVersion() != null) {
+        if (!isUnpublishedDraft(task)) {
             throw new BizException(ErrorCode.CONFLICT, "只有未发布草稿任务可以编辑或发布");
         }
         return task;
+    }
+
+    /**
+     * 是否仍是可以编辑的草稿。
+     * 把复杂条件拆成方法，答辩时只需读方法名就能理解。
+     */
+    private boolean isUnpublishedDraft(FieldTask task) {
+        return "DRAFT".equals(task.getStatus())
+                && task.getSnapshotVersion() == null;
+    }
+
+    /** 只有任务还没开始执行时，才允许改派执行人员。 */
+    private boolean canReassign(FieldTask task) {
+        return "PENDING_ACCEPT".equals(task.getStatus())
+                || "PENDING_START".equals(task.getStatus());
+    }
+
+    /** 任务开始执行后不能直接取消，必须走验收或补正流程。 */
+    private boolean canCancel(FieldTask task) {
+        return "DRAFT".equals(task.getStatus())
+                || "PENDING_ACCEPT".equals(task.getStatus())
+                || "PENDING_START".equals(task.getStatus());
     }
 
     private FieldProject requireProject(Long id) {
