@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.VerificationMapper">
+    <sql id="Columns">
+        v.id, v.request_id, v.round_no, v.expert_id, v.conclusion, v.confirmed_species_id, v.opinion,
+                    v.reviewed_at, v.supplemented_by_user_id, v.supplemented_at, v.supplement_body
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO biz_verification
+            (request_id, round_no, expert_id, conclusion, confirmed_species_id, opinion)
+        VALUES
+            (#{row.requestId}, #{row.roundNo}, #{row.expertId}, #{row.conclusion}, #{row.confirmedSpeciesId},
+            #{row.opinion})
+    </insert>
+
+    <select id="selectHistory" resultType="edu.bjfu.senzhi.backend.module.expert.entity.Verification">
+        SELECT <include refid="Columns"/>
+        FROM biz_verification v JOIN exp_verification_request r ON r.id = v.request_id AND r.is_deleted = 0
+        WHERE v.request_id = #{requestId} ORDER BY v.round_no
+    </select>
+
+    <select id="selectLatest" resultType="edu.bjfu.senzhi.backend.module.expert.entity.Verification">
+        SELECT <include refid="Columns"/>
+        FROM biz_verification v JOIN exp_verification_request r ON r.id = v.request_id AND r.is_deleted = 0
+        WHERE v.request_id = #{requestId} ORDER BY v.round_no DESC LIMIT 1
+    </select>
+
+    <update id="recordSupplement">
+        UPDATE biz_verification v
+        JOIN exp_verification_request r ON r.id = v.request_id
+        LEFT JOIN biz_verification newer ON newer.request_id = v.request_id AND newer.round_no &gt; v.round_no
+        SET v.supplemented_by_user_id = #{requesterUserId}, v.supplemented_at = CURRENT_TIMESTAMP,
+            v.supplement_body = #{body}
+        WHERE v.id = #{id} AND v.request_id = #{requestId} AND newer.id IS NULL
+          AND v.conclusion = 'NEEDS_SUPPLEMENT' AND v.supplemented_at IS NULL
+          AND r.status = 'PENDING_SUPPLEMENT' AND r.is_deleted = 0
+          AND r.requester_user_id = #{requesterUserId} AND r.version = #{expectedVersion}
+    </update>
+</mapper>

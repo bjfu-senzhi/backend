@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.ExpertAssignmentMapper">
+    <sql id="Columns">
+        a.id, a.question_id, a.expert_id, a.assigned_by_user_id, a.status, a.assigned_at, a.responded_at,
+                    a.decline_reason, a.completed_at, a.active_question_id
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_assignment
+            (question_id, expert_id, assigned_by_user_id)
+        VALUES
+            (#{row.questionId}, #{row.expertId}, #{row.assignedByUserId})
+    </insert>
+
+    <select id="selectActive" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertAssignment">
+        SELECT <include refid="Columns"/>
+        FROM exp_assignment a JOIN exp_question q ON q.id = a.question_id AND q.is_deleted = 0
+        WHERE a.active_question_id = #{questionId}
+    </select>
+
+    <select id="selectHistory" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertAssignment">
+        SELECT <include refid="Columns"/>
+        FROM exp_assignment a JOIN exp_question q ON q.id = a.question_id AND q.is_deleted = 0
+        WHERE a.question_id = #{questionId} ORDER BY a.assigned_at, a.id
+    </select>
+
+    <update id="accept">
+        UPDATE exp_assignment a JOIN exp_question q ON q.id = a.question_id AND q.is_deleted = 0
+        SET a.status = 'ACCEPTED', a.responded_at = CURRENT_TIMESTAMP
+        WHERE a.id = #{id} AND a.expert_id = #{expertId} AND a.status = 'OFFERED'
+    </update>
+
+    <update id="decline">
+        UPDATE exp_assignment a JOIN exp_question q ON q.id = a.question_id AND q.is_deleted = 0
+        SET a.status = 'DECLINED', a.responded_at = CURRENT_TIMESTAMP, a.decline_reason = #{reason}
+        WHERE a.id = #{id} AND a.expert_id = #{expertId} AND a.status = 'OFFERED'
+    </update>
+
+    <update id="complete">
+        UPDATE exp_assignment a JOIN exp_question q ON q.id = a.question_id AND q.is_deleted = 0
+        SET a.status = 'COMPLETED', a.completed_at = CURRENT_TIMESTAMP
+        WHERE a.id = #{id} AND a.question_id = #{questionId} AND a.status = 'ACCEPTED'
+    </update>
+</mapper>
