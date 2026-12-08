@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -58,9 +59,19 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long save(SampleCreateRequest request, Long userId) {
+        // 幂等：先看这个文件有没有样本，后面的介质校验要靠它推断
+        SpeciesSample existed = sampleMapper.selectByFileId(request.getFileId());
+
         SampleType type = SampleType.fromCode(request.getSampleType());
         if (type == null) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "不支持的样本介质类型：" + request.getSampleType());
+            if (request.getSampleType() != null && !request.getSampleType().trim().isEmpty()) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "不支持的样本介质类型：" + request.getSampleType());
+            }
+            if (existed == null) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "样本介质类型不能为空");
+            }
+            // 给已有样本补物种时可以不传介质，直接沿用原样本的类型
+            type = SampleType.fromCode(existed.getSampleType());
         }
         SampleSource source = SampleSource.fromCode(request.getSourceType());
         if (source == null) {
@@ -72,12 +83,16 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         if (source == SampleSource.OBSERVATION && request.getObservationId() == null) {
             throw new BizException(ErrorCode.BAD_REQUEST, "观察转存样本必须携带 observationId");
         }
+        // 先校验识别任务（越权 403），再看媒体是否已被别人登记（409），错误顺序符合直觉
         if (request.getIdentifyTaskId() != null) {
             checkTask(request.getIdentifyTaskId(), type, userId);
         }
+        if (existed != null && !existed.getCreatedBy().equals(userId)) {
+            throw new BizException(ErrorCode.CONFLICT,
+                    "该媒体已被其他用户登记为样本（样本 #" + existed.getId() + "）");
+        }
 
         // 幂等：这个文件已经保存过样本，就直接返回原样本 ID
-        SpeciesSample existed = sampleMapper.selectByFileId(request.getFileId());
         if (existed != null) {
             return reuse(existed, request.getSpeciesId());
         }
@@ -184,7 +199,7 @@ public class SampleServiceImpl implements SampleService, SampleWriteService {
         vo.setPendingCount(sampleMapper.countPending(userId, admin));
 
         // 按物种分组：[0]=图像数，[1]=音频数；speciesId 为空的组是待鉴定
-        Map<Long, long[]> grouped = new HashMap<>();
+        Map<Long, long[]> grouped = new LinkedHashMap<>();
         long pendingImage = 0L;
         long pendingAudio = 0L;
         for (Map<String, Object> row : sampleMapper.countGroupBySpeciesAndType(userId, admin)) {
