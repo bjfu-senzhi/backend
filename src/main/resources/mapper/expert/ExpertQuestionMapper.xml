@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.ExpertQuestionMapper">
+    <sql id="Columns">
+        q.id, q.requester_user_id, q.requested_expert_id, q.requested_specialty, q.title, q.body,
+                    q.observation_id, q.chat_message_id, q.status, q.visibility, q.created_at, q.updated_at, q.version,
+                    q.closed_at, q.is_deleted, q.deleted_at, q.deleted_by_user_id
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_question
+            (requester_user_id, requested_expert_id, requested_specialty, title, body, observation_id,
+            chat_message_id)
+        VALUES
+            (#{row.requesterUserId}, #{row.requestedExpertId}, #{row.requestedSpecialty}, #{row.title},
+            #{row.body}, #{row.observationId}, #{row.chatMessageId})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/>
+        FROM exp_question q
+        WHERE q.id = #{id} AND q.is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/>
+        FROM exp_question q
+        WHERE q.id = #{id} AND q.is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <sql id="StatusFilter">
+        <if test="q.status != null">AND q.status = #{q.status}</if>
+    </sql>
+
+    <sql id="TextFilter">
+        <if test="q.keywordPattern != null">
+            AND (q.title LIKE #{q.keywordPattern} ESCAPE '!' OR q.body LIKE #{q.keywordPattern} ESCAPE '!')
+        </if>
+    </sql>
+
+    <sql id="OwnerWhere">
+        WHERE q.is_deleted = 0 AND q.requester_user_id = #{requesterUserId}
+        <include refid="StatusFilter"/>
+        <include refid="TextFilter"/>
+    </sql>
+
+    <sql id="UnassignedWhere">
+        WHERE q.is_deleted = 0 AND q.status = 'PENDING_ASSIGNMENT'
+        <include refid="StatusFilter"/>
+        <include refid="TextFilter"/>
+    </sql>
+
+    <sql id="WorkbenchWhere">
+        WHERE q.is_deleted = 0 AND a.expert_id = #{expertId}
+        <include refid="StatusFilter"/>
+        <if test="q.keywordPattern != null">AND q.requested_specialty LIKE #{q.keywordPattern} ESCAPE '!'</if>
+    </sql>
+
+    <sql id="PublicFrom">
+        FROM exp_question q
+        JOIN exp_reply r ON r.id = (
+            SELECT candidate.id FROM exp_reply candidate
+            JOIN exp_assignment a ON a.id = candidate.assignment_id AND a.question_id = candidate.question_id
+            WHERE candidate.question_id = q.id AND candidate.reply_type = 'ANSWER'
+              AND a.status IN ('ACCEPTED', 'COMPLETED')
+            ORDER BY candidate.created_at DESC, candidate.id DESC LIMIT 1
+        )
+    </sql>
+
+    <sql id="PublicWhere">
+        WHERE q.is_deleted = 0 AND q.visibility = 'PUBLIC' AND q.status IN ('ANSWERED', 'CLOSED')
+        <include refid="StatusFilter"/>
+        <include refid="TextFilter"/>
+    </sql>
+
+    <select id="selectOwnerPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/>
+        FROM exp_question q
+        <include refid="OwnerWhere"/>
+        ORDER BY q.created_at DESC, q.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countOwnerPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_question q
+        <include refid="OwnerWhere"/>
+    </select>
+
+    <select id="selectUnassignedPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/>
+        FROM exp_question q
+        <include refid="UnassignedWhere"/>
+        ORDER BY q.created_at DESC, q.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countUnassignedPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_question q
+        <include refid="UnassignedWhere"/>
+    </select>
+
+    <select id="selectWorkbenchPage" resultType="edu.bjfu.senzhi.backend.module.expert.dto.ExpertWorkbenchRow">
+        SELECT q.id AS question_id, a.id AS assignment_id, q.status AS question_status,
+               a.status AS assignment_status, q.requested_specialty, a.assigned_at
+        FROM exp_question q
+        JOIN exp_assignment a ON a.active_question_id = q.id
+        JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        <include refid="WorkbenchWhere"/>
+        ORDER BY a.assigned_at DESC, a.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countWorkbenchPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_question q
+        JOIN exp_assignment a ON a.active_question_id = q.id
+        JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        <include refid="WorkbenchWhere"/>
+    </select>
+
+    <select id="selectPublicPage" resultType="edu.bjfu.senzhi.backend.module.expert.dto.PublicExpertQuestionRow">
+        SELECT q.id, q.title, q.body, r.body AS answer_body, q.created_at, q.closed_at
+        <include refid="PublicFrom"/>
+        <include refid="PublicWhere"/>
+        ORDER BY q.created_at DESC, q.id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countPublicPage" resultType="long">
+        SELECT COUNT(*)
+        <include refid="PublicFrom"/>
+        <include refid="PublicWhere"/>
+    </select>
+
+    <update id="updateStatus">
+        UPDATE exp_question SET status = #{nextStatus}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0
+          AND status = #{expectedStatus} AND status &lt;&gt; 'CLOSED'
+          AND #{nextStatus} &lt;&gt; 'CLOSED' AND status &lt;&gt; #{nextStatus}
+    </update>
+
+    <update id="updateVisibility">
+        UPDATE exp_question SET visibility = #{visibility}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0
+          AND requester_user_id = #{requesterUserId} AND status = #{expectedStatus}
+          AND status IN ('ANSWERED', 'CLOSED') AND visibility &lt;&gt; #{visibility}
+    </update>
+
+    <update id="close">
+        UPDATE exp_question SET status = 'CLOSED', closed_at = CURRENT_TIMESTAMP, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0
+          AND requester_user_id = #{requesterUserId} AND status = 'ANSWERED'
+    </update>
+
+    <update id="archive">
+        UPDATE exp_question
+        SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, deleted_by_user_id = #{actorUserId}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = 'CLOSED'
+    </update>
+    <select id="selectTransferredId" resultType="long">
+        SELECT id FROM exp_question WHERE requester_user_id=#{userId} AND chat_message_id=#{messageId}
+        FOR UPDATE
+    </select>
+    <sql id="AdminQuestions">
+        FROM exp_question q WHERE q.is_deleted=0
+        <include refid="StatusFilter"/> <include refid="TextFilter"/>
+    </sql>
+    <select id="selectAdminPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/> <include refid="AdminQuestions"/>
+        ORDER BY q.created_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countAdminPage" resultType="long">SELECT COUNT(*) <include refid="AdminQuestions"/></select>
+    <sql id="CompletedExpertQuestions">
+        <include refid="AdminQuestions"/> AND EXISTS (
+            SELECT 1 FROM exp_assignment a WHERE a.question_id=q.id AND a.expert_id=#{expertId} AND a.status='COMPLETED'
+        )
+    </sql>
+    <select id="selectHistoryPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/> <include refid="CompletedExpertQuestions"/>
+        ORDER BY q.closed_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countHistoryPage" resultType="long">
+        SELECT COUNT(*) <include refid="CompletedExpertQuestions"/>
+    </select>
+    <sql id="PublishedWhere">
+        FROM exp_question q WHERE q.is_deleted=0 AND q.visibility='PUBLIC'
+          AND q.status IN ('ANSWERED','CLOSED') AND q.public_title IS NOT NULL
+          AND q.public_question IS NOT NULL AND q.public_answer IS NOT NULL
+    </sql>
+    <sql id="PublishedFilter">
+        <include refid="StatusFilter"/>
+        <if test="q.keywordPattern != null">
+            AND (q.public_title LIKE #{q.keywordPattern} ESCAPE '!'
+                OR q.public_question LIKE #{q.keywordPattern} ESCAPE '!'
+                OR q.public_answer LIKE #{q.keywordPattern} ESCAPE '!')
+        </if>
+    </sql>
+    <sql id="PublishedFields">
+        q.id, q.public_title AS title, q.public_question AS body, q.public_answer AS answer_body,
+        q.created_at,q.closed_at
+    </sql>
+    <select id="selectPublishedPage" resultType="edu.bjfu.senzhi.backend.module.expert.dto.PublicExpertQuestionRow">
+        SELECT <include refid="PublishedFields"/> <include refid="PublishedWhere"/> <include refid="PublishedFilter"/>
+        ORDER BY q.created_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countPublishedPage" resultType="long">
+        SELECT COUNT(*) <include refid="PublishedWhere"/> <include refid="PublishedFilter"/>
+    </select>
+    <select id="selectPublished" resultType="edu.bjfu.senzhi.backend.module.expert.dto.PublicExpertQuestionRow">
+        SELECT <include refid="PublishedFields"/> <include refid="PublishedWhere"/> AND q.id=#{id}
+    </select>
+    <update id="publish">
+        UPDATE exp_question SET visibility=#{visibility}, public_title=#{title}, public_question=#{question},
+              public_answer=#{answer}, version=version+1
+        WHERE id=#{id} AND requester_user_id=#{owner} AND version=#{version} AND is_deleted=0
+          AND status IN ('ANSWERED','CLOSED')
+    </update>
+    <update id="touch">
+        UPDATE exp_question SET version=version+1
+        WHERE id=#{id} AND is_deleted=0 AND status=#{status} AND version=#{version}
+    </update>
+</mapper>

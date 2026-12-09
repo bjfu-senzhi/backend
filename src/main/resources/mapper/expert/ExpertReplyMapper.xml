@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.ExpertReplyMapper">
+    <sql id="Columns">
+        r.id, r.question_id, r.assignment_id, r.author_user_id, r.reply_type, r.body, r.created_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_reply
+            (question_id, assignment_id, author_user_id, reply_type, body)
+        VALUES
+            (#{row.questionId}, #{row.assignmentId}, #{row.authorUserId}, #{row.replyType}, #{row.body})
+    </insert>
+
+    <select id="selectHistory" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertReply">
+        SELECT <include refid="Columns"/>
+        FROM exp_reply r JOIN exp_question q ON q.id = r.question_id AND q.is_deleted = 0
+        WHERE r.question_id = #{questionId} ORDER BY r.created_at, r.id
+    </select>
+
+    <select id="selectSupplements" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertReply">
+        SELECT <include refid="Columns"/>
+        FROM exp_reply r JOIN exp_question q ON q.id = r.question_id AND q.is_deleted = 0
+        WHERE r.question_id = #{questionId} AND r.reply_type IN ('SUPPLEMENT_REQUEST', 'SUPPLEMENT')
+        ORDER BY r.created_at, r.id
+    </select>
+</mapper>

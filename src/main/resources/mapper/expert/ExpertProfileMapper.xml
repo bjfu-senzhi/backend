@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.ExpertProfileMapper">
+    <sql id="Columns">
+        id, user_id, created_at, updated_at, is_deleted, deleted_at, deleted_by_user_id
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_profile
+            (user_id)
+        VALUES
+            (#{row.userId})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectByUserId" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile WHERE user_id = #{userId} AND is_deleted = 0
+    </select>
+
+    <sql id="Active">
+        WHERE is_deleted = 0
+    </sql>
+
+    <select id="selectActivePage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile
+        <include refid="Active"/>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countActivePage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_profile
+        <include refid="Active"/>
+    </select>
+
+    <update id="archive">
+        UPDATE exp_profile p
+        SET p.is_deleted = 1, p.deleted_at = CURRENT_TIMESTAMP, p.deleted_by_user_id = #{actorUserId}
+        WHERE p.id = #{id} AND p.is_deleted = 0
+          AND NOT EXISTS (SELECT 1 FROM exp_application a WHERE a.pending_expert_id = p.id)
+          AND NOT EXISTS (SELECT 1 FROM exp_assignment a WHERE a.expert_id = p.id
+                          AND a.status IN ('OFFERED', 'ACCEPTED'))
+          AND NOT EXISTS (SELECT 1 FROM exp_verification_request r WHERE r.assigned_expert_id = p.id
+                          AND r.is_deleted = 0 AND r.status IN ('PENDING_REVIEW', 'PENDING_SUPPLEMENT'))
+    </update>
+    <select id="selectCertifiedProfiles" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile WHERE is_deleted=0 AND EXISTS (
+            SELECT 1 FROM exp_application a WHERE a.expert_id=exp_profile.id AND a.status='APPROVED'
+        ) ORDER BY id
+    </select>
+</mapper>

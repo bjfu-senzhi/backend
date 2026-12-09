@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.ExpertApplicationMapper">
+    <sql id="Columns">
+        a.id, a.expert_id, a.specialty, a.bio, a.status, a.submitted_at, a.reviewed_by_user_id,
+                    a.reviewed_at, a.review_note, a.pending_expert_id
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_application
+            (expert_id, specialty, bio)
+        VALUES
+            (#{row.expertId}, #{row.specialty}, #{row.bio})
+    </insert>
+
+    <select id="selectPending" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/>
+        FROM exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        WHERE a.pending_expert_id = #{expertId}
+    </select>
+
+    <select id="selectHistory" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/>
+        FROM exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        WHERE a.expert_id = #{expertId}
+        ORDER BY a.submitted_at DESC, a.id DESC
+    </select>
+
+    <select id="selectLatestApproved" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/>
+        FROM exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        WHERE a.expert_id = #{expertId} AND a.status = 'APPROVED'
+        ORDER BY a.reviewed_at DESC, a.id DESC LIMIT 1
+    </select>
+
+    <sql id="PendingQueue">
+        WHERE a.status = 'PENDING_REVIEW'
+    </sql>
+
+    <select id="selectReviewPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/>
+        FROM exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        <include refid="PendingQueue"/>
+        ORDER BY a.submitted_at, a.id
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countReviewPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        <include refid="PendingQueue"/>
+    </select>
+
+    <update id="review">
+        UPDATE exp_application a JOIN exp_profile p ON p.id = a.expert_id AND p.is_deleted = 0
+        SET a.status = #{decision}, a.reviewed_by_user_id = #{reviewerUserId},
+            a.reviewed_at = CURRENT_TIMESTAMP, a.review_note = #{note}
+        WHERE a.id = #{id} AND a.expert_id = #{expertId} AND a.status = 'PENDING_REVIEW'
+          AND #{decision} IN ('APPROVED', 'REJECTED')
+    </update>
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/>
+        FROM exp_application a JOIN exp_profile p ON p.id=a.expert_id AND p.is_deleted=0
+        WHERE a.id=#{id}
+    </select>
+    <sql id="AdminApplications">
+        FROM exp_application a JOIN exp_profile p ON p.id=a.expert_id AND p.is_deleted=0
+        WHERE 1=1
+        <if test="q.applicationStatus != null">AND a.status=#{q.applicationStatus}</if>
+        <if test="q.keywordPattern != null">
+            AND (a.specialty LIKE #{q.keywordPattern} ESCAPE '!' OR a.bio LIKE #{q.keywordPattern} ESCAPE '!')
+        </if>
+    </sql>
+    <select id="selectAdminPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertApplication">
+        SELECT <include refid="Columns"/> <include refid="AdminApplications"/>
+        ORDER BY a.submitted_at DESC, a.id DESC LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+    <select id="countAdminPage" resultType="long">SELECT COUNT(*) <include refid="AdminApplications"/></select>
+</mapper>

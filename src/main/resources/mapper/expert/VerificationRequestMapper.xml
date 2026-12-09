@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.expert.mapper.VerificationRequestMapper">
+    <sql id="Columns">
+        id, requester_user_id, identify_result_id, observation_id, assigned_expert_id, status, request_note,
+                    created_at, updated_at, version, is_deleted, deleted_at, deleted_by_user_id
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_verification_request
+            (requester_user_id, identify_result_id, observation_id, request_note)
+        VALUES
+            (#{row.requesterUserId}, #{row.identifyResultId}, #{row.observationId}, #{row.requestNote})
+    </insert>
+
+    <select id="selectById" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectByIdentifyResult" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request WHERE identify_result_id = #{identifyResultId} AND is_deleted = 0
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <select id="selectByObservation" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request WHERE observation_id = #{observationId} AND is_deleted = 0
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <sql id="RequestOwner">
+        WHERE requester_user_id = #{requesterUserId} AND is_deleted = 0
+    </sql>
+
+    <sql id="ExpertPending">
+        WHERE assigned_expert_id = #{expertId} AND status = 'PENDING_REVIEW' AND is_deleted = 0
+    </sql>
+
+    <select id="selectOwnerPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request
+        <include refid="RequestOwner"/>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countOwnerPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_verification_request
+        <include refid="RequestOwner"/>
+    </select>
+
+    <select id="selectExpertPendingPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>
+        FROM exp_verification_request
+        <include refid="ExpertPending"/>
+        ORDER BY created_at, id
+        LIMIT #{q.offset}, #{q.safePageSize}
+    </select>
+
+    <select id="countExpertPendingPage" resultType="long">
+        SELECT COUNT(*)
+        FROM exp_verification_request
+        <include refid="ExpertPending"/>
+    </select>
+
+    <update id="assign">
+        UPDATE exp_verification_request SET assigned_expert_id = #{expertId}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = 'PENDING_REVIEW' AND #{expertId} IS NOT NULL
+          AND NOT (assigned_expert_id &lt;=&gt; #{expertId})
+    </update>
+
+    <update id="updateStatus">
+        UPDATE exp_verification_request SET status = #{nextStatus}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = #{expectedStatus} AND status &lt;&gt; #{nextStatus}
+          AND status &lt;&gt; 'COMPLETED' AND assigned_expert_id IS NOT NULL
+    </update>
+
+    <update id="archive">
+        UPDATE exp_verification_request
+        SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, deleted_by_user_id = #{actorUserId}, version = version + 1
+        WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = 'COMPLETED'
+    </update>
+    <insert id="insertWithSource" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_verification_request
+          (requester_user_id,identify_result_id,identify_task_id,verification_kind,observation_id,request_note)
+        VALUES (#{row.requesterUserId},#{row.identifyResultId},#{row.identifyTaskId},
+                #{row.verificationKind},#{row.observationId},#{row.requestNote})
+    </insert>
+    <sql id="ScopedRequests">
+        FROM exp_verification_request WHERE is_deleted=0
+        <if test="owner != null">AND requester_user_id=#{owner}</if>
+        <if test="expert != null">AND assigned_expert_id=#{expert}</if>
+        <if test="q.verificationStatus != null">AND status=#{q.verificationStatus}</if>
+        <if test="q.keywordPattern != null">AND request_note LIKE #{q.keywordPattern} ESCAPE '!'</if>
+    </sql>
+    <select id="selectScopedPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/> <include refid="ScopedRequests"/>
+        ORDER BY created_at DESC,id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countScopedPage" resultType="long">SELECT COUNT(*) <include refid="ScopedRequests"/></select>
+    <select id="selectProvenance" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>, identify_task_id, verification_kind
+        FROM exp_verification_request WHERE id=#{id} AND is_deleted=0
+    </select>
+</mapper>
