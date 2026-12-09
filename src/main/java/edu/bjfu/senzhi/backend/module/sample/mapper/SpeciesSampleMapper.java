@@ -32,15 +32,20 @@ public interface SpeciesSampleMapper {
     /** 仅在样本仍待鉴定（species_id 为空）时补全物种，返回受影响行数。 */
     int updateSpeciesIfPending(@Param("id") Long id, @Param("speciesId") Long speciesId);
 
-    long countAll();
+    long countAll(@Param("userId") Long userId,
+                  @Param("admin") boolean admin);
 
-    long countPending();
+    long countPending(@Param("userId") Long userId,
+                      @Param("admin") boolean admin);
 
-    long countByType(@Param("sampleType") String sampleType);
+    long countByType(@Param("sampleType") String sampleType,
+                     @Param("userId") Long userId,
+                     @Param("admin") boolean admin);
 
     /**
      * 按物种 + 介质聚合，返回列：speciesId / sampleType / cnt。
      * 待鉴定样本的 speciesId 为 null。
      */
-    List<Map<String, Object>> countGroupBySpeciesAndType();
+    List<Map<String, Object>> countGroupBySpeciesAndType(@Param("userId") Long userId,
+                                                         @Param("admin") boolean admin);
 }

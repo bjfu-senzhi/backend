@@ -3,7 +3,6 @@ package edu.bjfu.senzhi.backend.module.sample.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import javax.validation.constraints.Min;
-import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.time.LocalDateTime;
@@ -23,8 +22,7 @@ public class SampleCreateRequest {
     @Min(value = 1, message = "物种ID不合法")
     private Long speciesId;
 
-    /** IMAGE / AUDIO。 */
-    @NotBlank(message = "样本介质类型不能为空")
+    /** IMAGE / AUDIO；给已有样本补物种时可以留空，服务层会沿用原样本的介质。 */
     private String sampleType;
 
     /** UPLOAD / IDENTIFY / OBSERVATION，缺省 UPLOAD。 */

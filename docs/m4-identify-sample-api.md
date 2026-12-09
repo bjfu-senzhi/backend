@@ -48,7 +48,7 @@
 | targetCount | Integer | 否 | 仅 `DRONE_COUNT` 有效，1-100；其余类型传值将被拒绝 |
 | simulateFail | Boolean | 否 | 演示用失败注入，仅 MOCK 引擎生效 |
 
-响应 `data` 为新任务 ID（Long）。默认同步执行，返回时任务已完成；若开启 `identify.async.enabled=true`，返回时为 `PENDING`，前端按 1s 轮询详情。
+响应 `data` 为新任务 ID（Long）。**同步执行**：返回时任务已是 `SUCCESS` 或 `FAILED`，前端直接查一次详情即可，无需轮询。
 
 ### 3.2 任务详情
 
@@ -125,7 +125,8 @@
 
 识别转存会校验：任务存在、属于当前用户、状态为 `SUCCESS`，且样本介质与识别类型匹配（`AUDIO` 任务只能转存音频样本，其余类型只能是图像样本）；不满足分别返回 `404` / `403` / `400`。
 
-幂等与补种：同一 `fileId` 再次保存返回既有样本 ID。若既有样本仍是待鉴定（`speciesId=null`）且本次请求带 `speciesId`，则补全该样本的物种；若既有样本已确定物种且与本次不一致，返回 `409`，不会静默改写。
+幂等与补种：同一 `fileId` 再次保存返回既有样本 ID。若既有样本仍是待鉴定（`speciesId=null`）且本次请求带 `speciesId`，则补全该样本的物种（此时 `sampleType` 可省略，服务层沿用原样本介质）；若既有样本已确定物种且与本次不一致，返回 `409`，不会静默改写。
+归属校验：若该 `fileId` 已被**其他用户**登记为样本，保存返回 `409`「该媒体已被其他用户登记为样本（样本 #id）」，避免出现“保存成功却看不到详情”的情况。
 
 ### 4.2 样本列表
 
@@ -158,11 +159,11 @@
 }
 ```
 
-传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。`speciesName` 经 `SpeciesReadService` 批量补齐，该接口不可用时仅缺名称、不影响计数。统计口径为 `COUNT(DISTINCT id)`，逻辑删除不计入。
+统计与列表使用同一数据范围：普通用户只统计本人（`created_by`）创建的样本，`SYS_ADMIN`/`SUPER_ADMIN` 统计全量，因此普通用户的卡片数与列表 `total` 一致。传入 `speciesIds` 时按给定顺序为每个物种补 0 值行（植物无音频返回 0），`M9` 概览卡片可直接复用该接口。`speciesName` 经 `SpeciesReadService` 批量补齐，该接口不可用时仅缺名称、不影响计数。统计口径为 `COUNT(DISTINCT id)`，逻辑删除不计入。
 
 ## 5. 待对齐事项
 
 1. `speciesId` 回填：M2 `SpeciesReadService` 已提供 `getBrief` / `exists` / `listBriefByIds`，样本统计与列表的 `speciesName` 已接入；识别结果的 `speciesId` 仍存快照，待确认识别引擎输出与物种表映射规则后回填。
 2. 文件校验：M4 只接收 `fileId`，上传合法性（扩展名/大小/魔数/安全重命名）由 M1 `FileService` 负责。
 3. 复核流转：`biz_verification` 归 M6；“请专家复核”入口由 M6 提供，M4 只保留按钮位。
-4. 异步开关：默认同步；压测或真实远程模型接入时再打开 `identify.async.enabled`。
+4. 执行方式：当前固定同步执行；若接入真实远程模型，再引入异步队列与任务轮询。

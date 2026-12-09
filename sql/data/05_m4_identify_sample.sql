@@ -18,7 +18,8 @@ SET NAMES utf8mb4;
 
 -- 清理顺序：样本 → 候选结果 → 任务 → 文件（外键 ON DELETE RESTRICT，必须先子后父）
 DELETE FROM `bio_species_sample` WHERE `id` BETWEEN 3001 AND 3099;
-DELETE FROM `ai_identify_result` WHERE `id` BETWEEN 2001 AND 2099;
+-- 候选结果按 task_id 删：演示跑出来的任务（1004 以后）结果 ID 不在 2001-2099 区间
+DELETE FROM `ai_identify_result` WHERE `task_id` BETWEEN 1001 AND 1099;
 -- 自关联 retry_of_task_id 会阻止同表批量删除，先删重试任务再删其余
 DELETE FROM `ai_identify_task` WHERE `retry_of_task_id` IS NOT NULL AND `id` BETWEEN 1001 AND 1099;
 DELETE FROM `ai_identify_task` WHERE `id` BETWEEN 1001 AND 1099;
@@ -110,7 +111,11 @@ VALUES
     (139, '麻雀集群声.wav', 'm4-demo-sparrow-flock.wav', 'upload/2026/12/m4-demo-sparrow-flock.wav', 'wav', 'audio/wav', 'AUDIO',
      507904, NULL, 'PRIVATE', NULL, 1),
     (140, '蟾蜍雨后合唱.mp3', 'm4-demo-toad-chorus.mp3', 'upload/2026/12/m4-demo-toad-chorus.mp3', 'mp3', 'audio/mpeg', 'AUDIO',
-     425984, NULL, 'PRIVATE', NULL, 5);
+     425984, NULL, 'PRIVATE', NULL, 5),
+    -- 142 专门留给演示账号 user_demo（id=9）：属主是自己、且初始没有样本，
+    -- 这样“保存观察→再保存一次仍是同一条”的幂等演示才能完整跑通（否则会撞上别人的样本）。
+    (142, '答辩演示-自备照片.jpg', 'm4-demo-defense.jpg', 'upload/2026/12/m4-demo-defense.jpg', 'jpg', 'image/jpeg', 'IMAGE',
+     233472, NULL, 'PRIVATE', NULL, 9);
 
 -- ----------------------------------------------------------------------------
 -- 识别任务（ai_identify_task）：两条成功 + 一条失败（可演示重试）
