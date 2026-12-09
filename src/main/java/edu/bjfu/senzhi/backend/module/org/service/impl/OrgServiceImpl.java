@@ -32,7 +32,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** 单位、成员和调查项目服务实现。 */
+/**
+ * 单位、成员和调查项目业务层。
+ *
+ * <p>Controller 把用户请求交给本类；本类负责校验业务规则，再通过 Mapper 读写数据库。
+ * 答辩时可以把这一层理解为“真正的业务规则放在这里”。</p>
+ */
 @Service
 public class OrgServiceImpl implements OrgService {
     private static final Set<String> ORG_STATUSES = set("ACTIVE", "INACTIVE");
@@ -51,6 +56,16 @@ public class OrgServiceImpl implements OrgService {
         this.projectMapper = projectMapper;
     }
 
+    /**
+     * 单位分页查询。
+     *
+     * <p>步骤：
+     * 1. 先查总条数；
+     * 2. 没有数据直接返回空分页；
+     * 3. 修正非法页码；
+     * 4. 查询当前页数据；
+     * 5. 包装成 PageResult。</p>
+     */
     @Override
     public PageResult<OrganizationVO> pageOrganizations(OrgQuery query, OrgAccessScope scope) {
         OrgQuery q = query == null ? new OrgQuery() : query;

@@ -38,7 +38,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** 任务计划、计划点与发布快照服务实现。 */
+/**
+ * 任务计划业务层。
+ *
+ * <p>答辩重点：本类是最能体现业务规则的地方。
+ * 创建任务、校验计划、发布快照、重新分派和取消都在这里完成。</p>
+ */
 @Service
 public class TaskPlanServiceImpl implements TaskPlanService {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -144,6 +149,21 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         replaceSites(existing, request.getSites());
     }
 
+    /**
+     * 发布任务。
+     *
+     * <p>这是一个完整业务事务，执行顺序如下：
+     * 1. 必须是未发布草稿；
+     * 2. 当前用户必须能管理该单位；
+     * 3. 读取计划点、作业区和分区；
+     * 4. 校验时间、人员、点位和无人机计划；
+     * 5. 生成 V1/V2... 版本和 JSON 快照；
+     * 6. 条件更新数据库；
+     * 7. 给执行人员发通知；
+     * 8. 返回任务详情。</p>
+     *
+     * <p>@Transactional 表示第 6、7 步只要任意一步失败，整个发布操作都会回滚。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TaskPlanVO publish(Long id, OrgAccessScope scope) {
@@ -172,8 +192,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
         requireManage(task.getOrgId(), scope);
-        if (!"PENDING_ACCEPT".equals(task.getStatus())
-                && !"PENDING_START".equals(task.getStatus())) {
+        if (!canReassign(task)) {
             throw new BizException(ErrorCode.CONFLICT, "只有待接收或待开始的任务可以重新分派");
         }
         if (request == null || request.getExecutorId() == null) {
@@ -206,9 +225,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
         requireManage(task.getOrgId(), scope);
-        if (!"DRAFT".equals(task.getStatus())
-                && !"PENDING_ACCEPT".equals(task.getStatus())
-                && !"PENDING_START".equals(task.getStatus())) {
+        if (!canCancel(task)) {
             throw new BizException(ErrorCode.CONFLICT,
                     "只有草稿、待接收或待开始的任务可以取消");
         }
@@ -474,6 +491,12 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         }
     }
 
+    /**
+     * 生成发布快照。
+     *
+     * <p>快照就是“把发布这一刻的完整计划复制一份”。以后区域或任务表发生变化，
+     * 已发布任务仍能根据快照还原。快照最终保存到 field_task.plan_json。</p>
+     */
     private String buildSnapshot(FieldTask task, WorkArea area, WorkArea selected,
                                  List<SurveySite> sites, String version) {
         try {
@@ -590,10 +613,32 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (task == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
-        if (!"DRAFT".equals(task.getStatus()) || task.getSnapshotVersion() != null) {
+        if (!isUnpublishedDraft(task)) {
             throw new BizException(ErrorCode.CONFLICT, "只有未发布草稿任务可以编辑或发布");
         }
         return task;
+    }
+
+    /**
+     * 是否仍是可以编辑的草稿。
+     * 把复杂条件拆成方法，答辩时只需读方法名就能理解。
+     */
+    private boolean isUnpublishedDraft(FieldTask task) {
+        return "DRAFT".equals(task.getStatus())
+                && task.getSnapshotVersion() == null;
+    }
+
+    /** 只有任务还没开始执行时，才允许改派执行人员。 */
+    private boolean canReassign(FieldTask task) {
+        return "PENDING_ACCEPT".equals(task.getStatus())
+                || "PENDING_START".equals(task.getStatus());
+    }
+
+    /** 任务开始执行后不能直接取消，必须走验收或补正流程。 */
+    private boolean canCancel(FieldTask task) {
+        return "DRAFT".equals(task.getStatus())
+                || "PENDING_ACCEPT".equals(task.getStatus())
+                || "PENDING_START".equals(task.getStatus());
     }
 
     private FieldProject requireProject(Long id) {

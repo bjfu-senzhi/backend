@@ -25,7 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 
-/** 野外任务计划、计划点与发布接口（M7）。 */
+/**
+ * 野外任务接口。
+ *
+ * <p>这里的 URL 都位于 /api/field/tasks 下。
+ * 发布任务、重新分派、取消任务等业务动作直接对应不同 POST 路径。</p>
+ */
 @RestController
 @RequestMapping("/api/field/tasks")
 @RequireLogin
@@ -64,6 +69,12 @@ public class TaskPlanController {
         return Result.ok("任务草稿已修改", null);
     }
 
+    /**
+     * 发布任务。
+     *
+     * <p>HTTP：POST /api/field/tasks/{id}/publish</p>
+     * <p>Controller 只负责转交，具体校验、事务和快照在 TaskPlanService 中完成。</p>
+     */
     @PostMapping("/{id}/publish")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
     public Result<TaskPlanVO> publish(@PathVariable Long id) {
@@ -71,6 +82,11 @@ public class TaskPlanController {
                 taskPlanService.publish(id, accessService.requireCurrent()));
     }
 
+    /**
+     * 重新分派任务。
+     *
+     * <p>请求体中的 executorId 是新执行人员，reason 是分派或拒收原因。</p>
+     */
     @PostMapping("/{id}/reassign")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
     public Result<TaskPlanVO> reassign(@PathVariable Long id,
@@ -79,6 +95,7 @@ public class TaskPlanController {
                 taskPlanService.reassign(id, request, accessService.requireCurrent()));
     }
 
+    /** 取消尚未开始执行的任务，必须填写取消原因。 */
     @PostMapping("/{id}/cancel")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
     public Result<TaskPlanVO> cancel(@PathVariable Long id,
