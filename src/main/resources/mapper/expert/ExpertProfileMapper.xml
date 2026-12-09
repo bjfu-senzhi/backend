@@ -56,4 +56,10 @@
           AND NOT EXISTS (SELECT 1 FROM exp_verification_request r WHERE r.assigned_expert_id = p.id
                           AND r.is_deleted = 0 AND r.status IN ('PENDING_REVIEW', 'PENDING_SUPPLEMENT'))
     </update>
+    <select id="selectCertifiedProfiles" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertProfile">
+        SELECT <include refid="Columns"/>
+        FROM exp_profile WHERE is_deleted=0 AND EXISTS (
+            SELECT 1 FROM exp_application a WHERE a.expert_id=exp_profile.id AND a.status='APPROVED'
+        ) ORDER BY id
+    </select>
 </mapper>

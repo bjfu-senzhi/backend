@@ -8,6 +8,13 @@ public class VerificationRequest {
     private Long id;
     private Long requesterUserId;
     private Long identifyResultId;
+    private Long identifyTaskId;
+    private String verificationKind;
+
+    public Long getIdentifyTaskId() { return identifyTaskId; }
+    public void setIdentifyTaskId(Long value) { identifyTaskId = value; }
+    public String getVerificationKind() { return verificationKind; }
+    public void setVerificationKind(String value) { verificationKind = value; }
     private Long observationId;
     private Long assignedExpertId;
     private VerificationRequestStatus status;

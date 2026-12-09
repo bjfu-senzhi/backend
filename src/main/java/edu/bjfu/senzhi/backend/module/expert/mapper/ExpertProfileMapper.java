@@ -21,4 +21,5 @@ public interface ExpertProfileMapper {
 
     /** Requires the profile lock and coordination with the M1 role owner. */
     int archive(@Param("id") Long id, @Param("actorUserId") Long actorUserId);
+    java.util.List<ExpertProfile> selectCertifiedProfiles();
 }

@@ -25,4 +25,7 @@ public interface ExpertApplicationMapper {
                @Param("reviewerUserId") Long reviewerUserId,
                @Param("decision") ExpertApplicationStatus decision,
                @Param("note") String note);
+    ExpertApplication selectById(@Param("id") Long id);
+    java.util.List<ExpertApplication> selectAdminPage(@Param("q") edu.bjfu.senzhi.backend.module.expert.dto.ExpertReviewQuery query);
+    long countAdminPage(@Param("q") edu.bjfu.senzhi.backend.module.expert.dto.ExpertReviewQuery query);
 }

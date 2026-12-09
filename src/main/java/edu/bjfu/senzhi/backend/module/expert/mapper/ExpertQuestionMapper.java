@@ -54,4 +54,16 @@ public interface ExpertQuestionMapper {
     int archive(@Param("id") Long id,
                 @Param("actorUserId") Long actorUserId,
                 @Param("expectedVersion") Long expectedVersion);
+    Long selectTransferredId(@Param("userId") Long userId, @Param("messageId") Long messageId);
+    List<ExpertQuestion> selectAdminPage(@Param("q") ExpertQuestionQuery query);
+    long countAdminPage(@Param("q") ExpertQuestionQuery query);
+    List<ExpertQuestion> selectHistoryPage(@Param("expertId") Long expertId, @Param("q") ExpertQuestionQuery query);
+    long countHistoryPage(@Param("expertId") Long expertId, @Param("q") ExpertQuestionQuery query);
+    List<PublicExpertQuestionRow> selectPublishedPage(@Param("q") ExpertQuestionQuery query);
+    long countPublishedPage(@Param("q") ExpertQuestionQuery query);
+    PublicExpertQuestionRow selectPublished(@Param("id") Long id);
+    int publish(@Param("id") Long id, @Param("owner") Long owner, @Param("version") Long version,
+                @Param("visibility") ExpertQuestionVisibility visibility, @Param("title") String title,
+                @Param("question") String question, @Param("answer") String answer);
+    int touch(@Param("id") Long id, @Param("status") ExpertQuestionStatus status, @Param("version") Long version);
 }

@@ -1,5 +1,7 @@
 # M6 integration contract
 
+See [backend-phase2.md](backend-phase2.md) for the implemented command boundaries, additional migration, and current owner decisions.
+
 This contract aligns the M6 database package with the backend main snapshot supplied for review. The group uses MySQL with `senzhi_db` as its normal shared schema. M6 owns writes to its seven tables and calls public services for other modules. New service behavior and interface values identified as proposals require the corresponding owner's approval.
 
 ## What changed from the standalone design
@@ -134,16 +136,16 @@ ObservationVO ObservationService.detail(Long id, Long unitId, boolean admin);
 
 Main exposes `QaAnswerVO QaService.transferToExpert(Long userId, Long messageId, String background)` at `POST /api/qa/messages/{messageId}/transfer`. `QaServiceImpl` loads active rows, requires an `ASSISTANT` message in the authenticated user's session, and validates at least five trimmed background characters. It inserts a `TRANSFER` chat-message marker and returns that marker ID as `answerMsgId`, with response mode `TRANSFER`. The SQL column comment names `USER` and `ASSISTANT`. Its `VARCHAR` also permits the marker created in Java. The source contains a TODO for M6 and has no implemented expert create interface or reflective bean lookup. See `docs/m3-kg-qa-api.md` and the M3 service and mapper.
 
-The following internal Java interface shape is proposed for M3/M6 review.
+Phase 2 provides the following internal Java interface for M3/M6 review.
 
 ```java
 // edu.bjfu.senzhi.backend.module.expert.service.ExpertQuestionCreateService
-Long createFromQa(Long requesterUserId, Long answerMessageId, String title, String body);
+Long createFromQa(Long requesterUserId, Long sessionId, Long answerMessageId, String background);
 ```
 
-M3 supplies the authenticated requester ID, original active `ASSISTANT` message ID, and checked question context including the user's background. M6 creates the private question in `PENDING_ASSIGNMENT` and returns its ID. Store the original answer ID as source provenance so a later lookup reaches the M3-owned answer and citations. Keep the `TRANSFER` marker ID available under the current M3 response contract. Agree in Apifox before adding a separate expert question ID or changing what success promises. Resolving M3 material for other users from an M6 detail endpoint requires an explicit owner-approved projection.
+M3 supplies the authenticated requester ID, session ID, original active `ASSISTANT` message ID, and user background. M6 rechecks ownership using `QaService.listMessages`, copies the preceding user question into the new private context and stores the original answer ID for provenance. A retry returns the existing active question. The Phase 2 migration enforces one transfer per requester and original answer. A retry after archive returns a conflict. The M3-owned original answer and citations remain untouched.
 
-When enabled, the public Spring service should join the caller's default `REQUIRED` transaction if M3 and M6 use the same data source. Create the expert question and transfer marker atomically and fail the whole transfer if either write fails. The current endpoint has no idempotency key and the M6 reference supports multiple questions from one answer. M3 and M6 should decide whether retrying the same transfer returns an existing question or opens a separate case, then agree on the key and concurrency behavior.
+M6 exposes a working HTTP transfer endpoint. The original M3 handler still needs to call the M6 bean in its existing transaction and agree on the response field for the M6 ID. The M6 bean joins the caller's transaction on the common data source. M3 should write its marker and the M6 question atomically.
 
 ## M5 inbox integration
 
@@ -158,7 +160,7 @@ Long NotificationService.send(Long recipientId, String type, String title, Strin
 
 | Action | Suggested M5 type and subject | Recipient |
 |---|---|---|
-| Application submitted or reviewed | Proposed `EXPERT_CERT` type and `EXPERT_CERT` subject with application ID | Scoped reviewers on submission, applicant on approval or rejection |
+| Application reviewed | Proposed `EXPERT_CERT` type and `EXPERT_CERT` subject with application ID | Applicant on approval or rejection. Submission fan-out awaits a reviewer-scope contract. |
 | Question assigned or refused | `EXPERT_TASK` with proposed `EXPERT_Q` subject and question ID | Offered expert on assignment, scoped queue owner on refusal |
 | Question supplement requested or received | `EXPERT_TASK` with `EXPERT_Q` subject and question ID | Requester or accepted expert, respectively |
 | Final question answer | `EXPERT_REPLY` with `EXPERT_Q` subject and question ID | Requester |

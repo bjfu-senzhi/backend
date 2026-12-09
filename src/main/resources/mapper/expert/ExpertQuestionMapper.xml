@@ -54,6 +54,7 @@
     <sql id="WorkbenchWhere">
         WHERE q.is_deleted = 0 AND a.expert_id = #{expertId}
         <include refid="StatusFilter"/>
+        <if test="q.keywordPattern != null">AND q.requested_specialty LIKE #{q.keywordPattern} ESCAPE '!'</if>
     </sql>
 
     <sql id="PublicFrom">
@@ -158,5 +159,67 @@
         UPDATE exp_question
         SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, deleted_by_user_id = #{actorUserId}, version = version + 1
         WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = 'CLOSED'
+    </update>
+    <select id="selectTransferredId" resultType="long">
+        SELECT id FROM exp_question WHERE requester_user_id=#{userId} AND chat_message_id=#{messageId}
+        FOR UPDATE
+    </select>
+    <sql id="AdminQuestions">
+        FROM exp_question q WHERE q.is_deleted=0
+        <include refid="StatusFilter"/> <include refid="TextFilter"/>
+    </sql>
+    <select id="selectAdminPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/> <include refid="AdminQuestions"/>
+        ORDER BY q.created_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countAdminPage" resultType="long">SELECT COUNT(*) <include refid="AdminQuestions"/></select>
+    <sql id="CompletedExpertQuestions">
+        <include refid="AdminQuestions"/> AND EXISTS (
+            SELECT 1 FROM exp_assignment a WHERE a.question_id=q.id AND a.expert_id=#{expertId} AND a.status='COMPLETED'
+        )
+    </sql>
+    <select id="selectHistoryPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.ExpertQuestion">
+        SELECT <include refid="Columns"/> <include refid="CompletedExpertQuestions"/>
+        ORDER BY q.closed_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countHistoryPage" resultType="long">
+        SELECT COUNT(*) <include refid="CompletedExpertQuestions"/>
+    </select>
+    <sql id="PublishedWhere">
+        FROM exp_question q WHERE q.is_deleted=0 AND q.visibility='PUBLIC'
+          AND q.status IN ('ANSWERED','CLOSED') AND q.public_title IS NOT NULL
+          AND q.public_question IS NOT NULL AND q.public_answer IS NOT NULL
+    </sql>
+    <sql id="PublishedFilter">
+        <include refid="StatusFilter"/>
+        <if test="q.keywordPattern != null">
+            AND (q.public_title LIKE #{q.keywordPattern} ESCAPE '!'
+                OR q.public_question LIKE #{q.keywordPattern} ESCAPE '!'
+                OR q.public_answer LIKE #{q.keywordPattern} ESCAPE '!')
+        </if>
+    </sql>
+    <sql id="PublishedFields">
+        q.id, q.public_title AS title, q.public_question AS body, q.public_answer AS answer_body,
+        q.created_at,q.closed_at
+    </sql>
+    <select id="selectPublishedPage" resultType="edu.bjfu.senzhi.backend.module.expert.dto.PublicExpertQuestionRow">
+        SELECT <include refid="PublishedFields"/> <include refid="PublishedWhere"/> <include refid="PublishedFilter"/>
+        ORDER BY q.created_at DESC,q.id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countPublishedPage" resultType="long">
+        SELECT COUNT(*) <include refid="PublishedWhere"/> <include refid="PublishedFilter"/>
+    </select>
+    <select id="selectPublished" resultType="edu.bjfu.senzhi.backend.module.expert.dto.PublicExpertQuestionRow">
+        SELECT <include refid="PublishedFields"/> <include refid="PublishedWhere"/> AND q.id=#{id}
+    </select>
+    <update id="publish">
+        UPDATE exp_question SET visibility=#{visibility}, public_title=#{title}, public_question=#{question},
+              public_answer=#{answer}, version=version+1
+        WHERE id=#{id} AND requester_user_id=#{owner} AND version=#{version} AND is_deleted=0
+          AND status IN ('ANSWERED','CLOSED')
+    </update>
+    <update id="touch">
+        UPDATE exp_question SET version=version+1
+        WHERE id=#{id} AND is_deleted=0 AND status=#{status} AND version=#{version}
     </update>
 </mapper>

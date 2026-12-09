@@ -39,4 +39,10 @@ public interface VerificationRequestMapper {
     int archive(@Param("id") Long id,
                 @Param("actorUserId") Long actorUserId,
                 @Param("expectedVersion") Long expectedVersion);
+    int insertWithSource(@Param("row") VerificationRequest row);
+    java.util.List<VerificationRequest> selectScopedPage(@Param("q") edu.bjfu.senzhi.backend.module.expert.dto.ExpertReviewQuery query,
+            @Param("owner") Long owner, @Param("expert") Long expert);
+    long countScopedPage(@Param("q") edu.bjfu.senzhi.backend.module.expert.dto.ExpertReviewQuery query,
+            @Param("owner") Long owner, @Param("expert") Long expert);
+    VerificationRequest selectProvenance(@Param("id") Long id);
 }

@@ -89,4 +89,26 @@
         SET is_deleted = 1, deleted_at = CURRENT_TIMESTAMP, deleted_by_user_id = #{actorUserId}, version = version + 1
         WHERE id = #{id} AND version = #{expectedVersion} AND is_deleted = 0 AND status = 'COMPLETED'
     </update>
+    <insert id="insertWithSource" useGeneratedKeys="true" keyProperty="row.id">
+        INSERT INTO exp_verification_request
+          (requester_user_id,identify_result_id,identify_task_id,verification_kind,observation_id,request_note)
+        VALUES (#{row.requesterUserId},#{row.identifyResultId},#{row.identifyTaskId},
+                #{row.verificationKind},#{row.observationId},#{row.requestNote})
+    </insert>
+    <sql id="ScopedRequests">
+        FROM exp_verification_request WHERE is_deleted=0
+        <if test="owner != null">AND requester_user_id=#{owner}</if>
+        <if test="expert != null">AND assigned_expert_id=#{expert}</if>
+        <if test="q.verificationStatus != null">AND status=#{q.verificationStatus}</if>
+        <if test="q.keywordPattern != null">AND request_note LIKE #{q.keywordPattern} ESCAPE '!'</if>
+    </sql>
+    <select id="selectScopedPage" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/> <include refid="ScopedRequests"/>
+        ORDER BY created_at DESC,id DESC LIMIT #{q.offset},#{q.safePageSize}
+    </select>
+    <select id="countScopedPage" resultType="long">SELECT COUNT(*) <include refid="ScopedRequests"/></select>
+    <select id="selectProvenance" resultType="edu.bjfu.senzhi.backend.module.expert.entity.VerificationRequest">
+        SELECT <include refid="Columns"/>, identify_task_id, verification_kind
+        FROM exp_verification_request WHERE id=#{id} AND is_deleted=0
+    </select>
 </mapper>
