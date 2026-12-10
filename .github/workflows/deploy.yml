@@ -1,0 +1,79 @@
+name: Deploy Backend
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "docs/**"
+      - "sql/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "8"
+          cache: "maven"
+
+      - name: Build WAR package
+        run: |
+          sed -i 's/\r$//' mvnw
+          chmod +x mvnw
+          ./mvnw -B clean package -DskipTests
+          ls -lh target/backend-1.0-SNAPSHOT.war
+
+      - name: Setup SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Upload WAR and restart Tomcat
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+
+          scp $SSH_OPTS target/backend-1.0-SNAPSHOT.war "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/senzhi/webapps/ROOT.war.tmp"
+
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" 'set -e
+            docker stop senzhi-tomcat
+            rm -rf /opt/senzhi/webapps/ROOT
+            mv -f /opt/senzhi/webapps/ROOT.war.tmp /opt/senzhi/webapps/ROOT.war
+            docker start senzhi-tomcat
+
+            echo "Waiting for Tomcat & Spring MVC to become ready..."
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:8080/api/species?page=1&pageSize=1" | grep -q "\"code\":200"; then
+                echo "Backend deployed and healthy (attempt ${i})"
+                exit 0
+              fi
+              sleep 2
+            done
+
+            echo "Backend health check failed after 60s"
+            docker logs --tail 50 senzhi-tomcat
+            exit 1
+          '
