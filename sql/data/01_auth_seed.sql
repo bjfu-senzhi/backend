@@ -3,7 +3,7 @@
 -- 责任模块：M1 (feature-auth-core)
 -- 涵盖数据：
 --   1. 6 类系统角色（含 5 类登录角色 + 超级管理员）
---   2. 9 个固定 ID 演示账号（覆盖超管、系统管理员、双单位管理者/作业员、双方向专家、普通用户）
+--   2. 10 个固定 ID 演示账号（覆盖超管、系统管理员、双单位管理者/作业员、双方向专家、普通用户、M5 管理员）
 --   3. 用户角色关联与 2 条公共示例文件记录
 --
 -- 演示账号统一登录口令：Senzhi@123
@@ -50,7 +50,8 @@ VALUES
     (6, 'worker_b',       'pbkdf2_sha256$65536$a1b2c3d4e5f60718293a4b5c6d7e8f90$98962e1f60291c65a1c441161c05d6bce80c9269a5232fccc9016ef4618e5ac7', '周杨（B单位作业）',  'worker_b@senzhi.edu.cn',       '13800000006', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$102030405060708090a0b0c0d0e0f001$b4e22ce9565965984d2a69697c7263d59d9d9fd39181e578c9231dc1b64e8c40', 1, 0),
     (7, 'expert_botany',  'pbkdf2_sha256$65536$a1b2c3d4e5f60718293a4b5c6d7e8f90$98962e1f60291c65a1c441161c05d6bce80c9269a5232fccc9016ef4618e5ac7', '刘银杏（植物专家）', 'expert_botany@senzhi.edu.cn',  '13800000007', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$102030405060708090a0b0c0d0e0f001$b4e22ce9565965984d2a69697c7263d59d9d9fd39181e578c9231dc1b64e8c40', 1, 0),
     (8, 'expert_zoology', 'pbkdf2_sha256$65536$a1b2c3d4e5f60718293a4b5c6d7e8f90$98962e1f60291c65a1c441161c05d6bce80c9269a5232fccc9016ef4618e5ac7', '孙苍鹭（动物专家）', 'expert_zoology@senzhi.edu.cn', '13800000008', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$102030405060708090a0b0c0d0e0f001$b4e22ce9565965984d2a69697c7263d59d9d9fd39181e578c9231dc1b64e8c40', 1, 0),
-    (9, 'user_demo',      'pbkdf2_sha256$65536$a1b2c3d4e5f60718293a4b5c6d7e8f90$98962e1f60291c65a1c441161c05d6bce80c9269a5232fccc9016ef4618e5ac7', '林小知（普通用户）', 'user_demo@senzhi.edu.cn',      '13800000009', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$102030405060708090a0b0c0d0e0f001$b4e22ce9565965984d2a69697c7263d59d9d9fd39181e578c9231dc1b64e8c40', 1, 0)
+    (9, 'user_demo',      'pbkdf2_sha256$65536$a1b2c3d4e5f60718293a4b5c6d7e8f90$98962e1f60291c65a1c441161c05d6bce80c9269a5232fccc9016ef4618e5ac7', '林小知（普通用户）', 'user_demo@senzhi.edu.cn',      '13800000009', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$102030405060708090a0b0c0d0e0f001$b4e22ce9565965984d2a69697c7263d59d9d9fd39181e578c9231dc1b64e8c40', 1, 0),
+    (10, 'aa',             'pbkdf2_sha256$65536$909257fbab01a9d0eb698ade8ce1113a$81328ae08afceb2edadda57463b8042b20fb67ec3fde206f49e77baf5a5e7b65', '金大武（M5管理员）', 'aa@senzhi.edu.cn',           '13800000010', 1, '您就读的院校名称是？', 'pbkdf2_sha256$65536$b288044b179ec0dcd7281bc005ba1b34$c63f2ca374013bc6ee95ac4ba1f69b92356948a512d93da9a3b1def9e9dc5cc5', 1, 0)
 ON DUPLICATE KEY UPDATE
     `real_name`            = VALUES(`real_name`),
     `email`                = VALUES(`email`),
@@ -73,7 +74,8 @@ VALUES
     (6, 6, 4, 5, '初始化测试单位B作业人员'),
     (7, 7, 5, 2, '初始化植物学方向认证专家'),
     (8, 8, 5, 2, '初始化动物学方向认证专家'),
-    (9, 9, 6, 9, '初始化注册用户演示账号')
+    (9, 9, 6, 9, '初始化注册用户演示账号'),
+    (10, 10, 2, 1, '初始化M5系统管理员账号')
 ON DUPLICATE KEY UPDATE
     `granted_by` = VALUES(`granted_by`),
     `remark`     = VALUES(`remark`);
