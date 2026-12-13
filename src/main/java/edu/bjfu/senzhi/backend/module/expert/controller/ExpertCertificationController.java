@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.expert.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.*;
 import edu.bjfu.senzhi.backend.common.security.*;
 import edu.bjfu.senzhi.backend.module.expert.dto.*;
@@ -19,6 +20,7 @@ public class ExpertCertificationController {
 
     @PostMapping("/applications")
     @RequireLogin
+    @AuditLog(bizType = "EXPERT_CERT", operation = "APPLY", resultId = true)
     public Result<Long> apply(@Valid @RequestBody ExpertRequests.Application body) {
         return Result.ok(service.apply(body));
     }
@@ -49,6 +51,7 @@ public class ExpertCertificationController {
 
     @PostMapping("/admin/applications/{id}/review")
     @RequireRoles({RoleCode.SYS_ADMIN, RoleCode.SUPER_ADMIN})
+    @AuditLog(bizType = "EXPERT_CERT", operation = "REVIEW", idArg = 0)
     public Result<Void> review(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Review body) {
         service.review(id, body);
         return Result.ok();

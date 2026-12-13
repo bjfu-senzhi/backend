@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.expert.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.*;
 import edu.bjfu.senzhi.backend.common.security.*;
 import edu.bjfu.senzhi.backend.module.expert.dto.*;
@@ -19,6 +20,7 @@ public class VerificationController {
 
     @PostMapping
     @RequireLogin
+    @AuditLog(bizType = "VERIFICATION", operation = "CREATE", resultId = true)
     public Result<Long> create(@Valid @RequestBody ExpertRequests.VerificationRequest body) {
         return Result.ok(service.create(body));
     }
@@ -74,6 +76,7 @@ public class VerificationController {
 
     @PostMapping("/{id}/assign")
     @RequireRoles({RoleCode.SYS_ADMIN, RoleCode.SUPER_ADMIN})
+    @AuditLog(bizType = "VERIFICATION", operation = "ASSIGN", idArg = 0)
     public Result<Void> assign(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Assignment body) {
         service.assign(id, body);
         return Result.ok();
@@ -81,12 +84,14 @@ public class VerificationController {
 
     @PostMapping("/{id}/decisions")
     @RequireRoles(RoleCode.EXPERT)
+    @AuditLog(bizType = "VERIFICATION", operation = "DECIDE", idArg = 0, role = "EXPERT")
     public Result<Long> submit(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Conclusion body) {
         return Result.ok(service.submit(id, body));
     }
 
     @PostMapping("/{id}/supplement")
     @RequireLogin
+    @AuditLog(bizType = "VERIFICATION", operation = "SUPPLEMENT", idArg = 0)
     public Result<Void> supplement(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Text body) {
         service.supplement(id, body);
         return Result.ok();

@@ -1,6 +1,9 @@
 package edu.bjfu.senzhi.backend.module.identify.service;
 
 import edu.bjfu.senzhi.backend.module.identify.engine.MockRecognitionEngine;
+import edu.bjfu.senzhi.backend.common.exception.BizException;
+import edu.bjfu.senzhi.backend.module.audit.service.ApiRuntimeService;
+import edu.bjfu.senzhi.backend.module.audit.service.ApiCallAuditService;
 import edu.bjfu.senzhi.backend.module.identify.engine.RecognitionCandidate;
 import edu.bjfu.senzhi.backend.module.identify.engine.RecognitionException;
 import edu.bjfu.senzhi.backend.module.identify.engine.RecognitionRequest;
@@ -28,13 +31,17 @@ public class IdentifyTaskRunner {
     private final IdentifyTaskMapper taskMapper;
     private final IdentifyResultMapper resultMapper;
     private final MockRecognitionEngine engine;
+    private final ApiRuntimeService apiRuntime;
+    private final ApiCallAuditService callAudit;
 
     public IdentifyTaskRunner(IdentifyTaskMapper taskMapper,
                               IdentifyResultMapper resultMapper,
-                              MockRecognitionEngine engine) {
+                              MockRecognitionEngine engine, ApiRuntimeService apiRuntime, ApiCallAuditService callAudit) {
         this.taskMapper = taskMapper;
         this.resultMapper = resultMapper;
         this.engine = engine;
+        this.apiRuntime = apiRuntime;
+        this.callAudit = callAudit;
     }
 
     /**
@@ -53,7 +60,9 @@ public class IdentifyTaskRunner {
             return;
         }
 
+        String type = "AUDIO".equals(task.getIdentifyType()) ? "AUDIO" : "IDENTIFY";
         try {
+            apiRuntime.requireMock(type);
             RecognitionRequest request = new RecognitionRequest(
                     task.getFileId(), task.getIdentifyType(), task.getTargetCount(), simulateFail);
             List<RecognitionCandidate> candidates = engine.recognize(request);
@@ -63,14 +72,17 @@ public class IdentifyTaskRunner {
             resultMapper.batchInsert(toRows(taskId, candidates));
             taskMapper.markFinished(taskId, IdentifyStatus.SUCCESS.getCode(),
                     LocalDateTime.now(), null, true);
-        } catch (Exception e) {
-            // 失败时把原因写回任务，前端能看到“为什么失败”
-            String message = e.getMessage() == null ? "识别失败" : e.getMessage();
-            if (message.length() > 500) {
-                message = message.substring(0, 500);
-            }
+            callAudit.recognitionResult(type, taskId, true, false);
+        } catch (BizException e) {
+            // 配置停用或 REAL 未接入：不执行模拟引擎。
             taskMapper.markFinished(taskId, IdentifyStatus.FAILED.getCode(),
-                    LocalDateTime.now(), message, true);
+                    LocalDateTime.now(), "接口配置不可用，请管理员检查启用状态及调用模式", true);
+            callAudit.recognitionResult(type, taskId, false, true);
+        } catch (RecognitionException e) {
+            // 现有模拟引擎的受控错误；不把数据库异常或任意外部报文写入任务。
+            taskMapper.markFinished(taskId, IdentifyStatus.FAILED.getCode(),
+                    LocalDateTime.now(), "模拟识别失败，请检查输入或重试", true);
+            callAudit.recognitionResult(type, taskId, false, false);
         }
     }
 

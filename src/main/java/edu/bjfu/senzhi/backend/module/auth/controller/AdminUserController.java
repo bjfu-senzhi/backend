@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.auth.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteRequest;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
@@ -50,6 +51,7 @@ public class AdminUserController {
     }
 
     @PutMapping("/users/{id}/status")
+    @AuditLog(bizType = "USER", operation = "UPDATE_STATUS", idArg = 0)
     public Result<Void> updateStatus(@PathVariable("id") Long id,
                                      @Valid @RequestBody UpdateUserStatusRequest request) {
         adminUserService.updateStatus(id, request);
@@ -57,6 +59,7 @@ public class AdminUserController {
     }
 
     @PutMapping("/users/{id}/roles")
+    @AuditLog(bizType = "USER", operation = "GRANT_ROLES", idArg = 0)
     public Result<Void> grantRoles(@PathVariable("id") Long id,
                                    @Valid @RequestBody GrantRolesRequest request) {
         adminUserService.grantRoles(id, request);
@@ -64,6 +67,7 @@ public class AdminUserController {
     }
 
     @PostMapping("/users/batch-delete")
+    @AuditLog(bizType = "USER", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDelete(@Valid @RequestBody BatchDeleteRequest request) {
         BatchDeleteResult result = adminUserService.batchDelete(request);
         String message = result.getFailCount() == 0

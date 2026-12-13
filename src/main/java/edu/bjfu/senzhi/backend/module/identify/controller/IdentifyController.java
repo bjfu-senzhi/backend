@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.identify.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.api.Result;
 import edu.bjfu.senzhi.backend.common.security.AuthContext;
@@ -38,6 +39,7 @@ public class IdentifyController {
 
     /** 创建识别任务（图片识别 / 声音辨识共用）。 */
     @PostMapping
+    @AuditLog(bizType = "IDENTIFY_TASK", operation = "CREATE", resultId = true)
     public Result<Long> create(@Valid @RequestBody IdentifyCreateRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         Long taskId = identifyService.create(request, user.getUserId());
@@ -60,6 +62,7 @@ public class IdentifyController {
 
     /** 失败任务重试：新建任务并保留原任务与原结果。 */
     @PostMapping("/{id}/retry")
+    @AuditLog(bizType = "IDENTIFY_TASK", operation = "RETRY", idArg = 0)
     public Result<IdentifyTaskVO> retry(@PathVariable Long id) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("已创建重试任务", identifyService.retry(id, user.getUserId(), isAdmin(user)));

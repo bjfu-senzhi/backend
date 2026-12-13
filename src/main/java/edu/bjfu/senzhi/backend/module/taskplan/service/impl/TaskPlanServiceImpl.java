@@ -7,6 +7,11 @@ import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
+import edu.bjfu.senzhi.backend.common.security.AuthContext;
+import edu.bjfu.senzhi.backend.common.security.LoginUser;
+import edu.bjfu.senzhi.backend.common.security.RoleCode;
+import edu.bjfu.senzhi.backend.module.audit.service.BizHistoryService;
+import edu.bjfu.senzhi.backend.module.audit.service.HistoryReason;
 import edu.bjfu.senzhi.backend.module.org.entity.FieldProject;
 import edu.bjfu.senzhi.backend.module.org.mapper.OrgMemberMapper;
 import edu.bjfu.senzhi.backend.module.org.mapper.ProjectMapper;
@@ -57,19 +62,21 @@ public class TaskPlanServiceImpl implements TaskPlanService {
     private final WorkAreaMapper areaMapper;
     private final OrgMemberMapper memberMapper;
     private final NotificationService notificationService;
+    private final BizHistoryService history;
 
     public TaskPlanServiceImpl(TaskMapper taskMapper,
                                SurveySiteMapper siteMapper,
                                ProjectMapper projectMapper,
                                WorkAreaMapper areaMapper,
                                OrgMemberMapper memberMapper,
-                               NotificationService notificationService) {
+                               NotificationService notificationService, BizHistoryService history) {
         this.taskMapper = taskMapper;
         this.siteMapper = siteMapper;
         this.projectMapper = projectMapper;
         this.areaMapper = areaMapper;
         this.memberMapper = memberMapper;
         this.notificationService = notificationService;
+        this.history = history;
     }
 
     @Override
@@ -125,6 +132,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             throw new BizException(ErrorCode.CONFLICT, "同一单位内任务编号已存在");
         }
         replaceSites(task, request.getSites());
+        recordHistory(task, null, "DRAFT", scope, HistoryReason.ADMIN_CHANGE);
         return task.getId();
     }
 
@@ -178,6 +186,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (taskMapper.publish(id, version, planJson, scope.getUserId()) == 0) {
             throw new BizException(ErrorCode.CONFLICT, "任务已被发布或状态发生变化");
         }
+        recordHistory(task, "DRAFT", "PENDING_ACCEPT", scope, HistoryReason.ASSIGN);
         notifyTask(task.getExecutorId(), "新任务已发布",
                 "任务“" + task.getName() + "”（" + task.getTaskNo()
                         + "）已发布，请查看计划并确认接收。", id);
@@ -187,7 +196,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TaskPlanVO reassign(Long id, TaskReassignRequest request, OrgAccessScope scope) {
-        FieldTask task = taskMapper.selectById(id);
+        FieldTask task = taskMapper.selectByIdForUpdate(id);
         if (task == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
@@ -207,6 +216,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (taskMapper.reassign(id, request.getExecutorId()) == 0) {
             throw new BizException(ErrorCode.CONFLICT, "任务状态已变化，请刷新后重试");
         }
+        recordHistory(task, task.getStatus(), "PENDING_ACCEPT", scope, HistoryReason.ASSIGN);
         if (previousExecutorId != null) {
             notifyTask(previousExecutorId, "任务已重新分派",
                     "任务“" + task.getName() + "”已改派给其他人员。原因：" + reason, id);
@@ -220,7 +230,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TaskPlanVO cancel(Long id, String reason, OrgAccessScope scope) {
-        FieldTask task = taskMapper.selectById(id);
+        FieldTask task = taskMapper.selectByIdForUpdate(id);
         if (task == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "任务不存在或已删除");
         }
@@ -233,6 +243,7 @@ public class TaskPlanServiceImpl implements TaskPlanService {
         if (taskMapper.cancel(id, safeReason) == 0) {
             throw new BizException(ErrorCode.CONFLICT, "任务状态已变化，请刷新后重试");
         }
+        recordHistory(task, task.getStatus(), "CANCELLED", scope, HistoryReason.CANCEL);
         notifyTask(task.getExecutorId(), "任务已取消",
                 "任务“" + task.getName() + "”（" + task.getTaskNo()
                         + "）已取消。原因：" + safeReason, id);
@@ -283,6 +294,20 @@ public class TaskPlanServiceImpl implements TaskPlanService {
             }
         }
         return result;
+    }
+
+    // 角色按本业务的实际授权分支选择，不从请求体读取。
+    private void recordHistory(FieldTask task, String oldStatus, String newStatus,
+                               OrgAccessScope scope, HistoryReason reason) {
+        LoginUser user = AuthContext.requireLoginUser();
+        RoleCode role;
+        if (scope.isGlobalAdmin()) {
+            role = user.isSuperAdmin() ? RoleCode.SUPER_ADMIN : RoleCode.SYS_ADMIN;
+        } else {
+            role = RoleCode.ORG_ADMIN;
+        }
+        history.record("TASK", task.getId(), oldStatus, newStatus, role,
+                task.getOrgId(), task.getOrgId(), reason);
     }
 
     private void applyRequest(FieldTask task, TaskSaveRequest request, FieldProject project) {

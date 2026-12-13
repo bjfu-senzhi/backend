@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.taskplan.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteRequest;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
@@ -56,6 +57,7 @@ public class TaskPlanController {
 
     @PostMapping
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "CREATE", resultId = true)
     public Result<Long> create(@Valid @RequestBody TaskSaveRequest request) {
         return Result.ok("任务草稿已保存",
                 taskPlanService.create(request, accessService.requireCurrent()));
@@ -63,6 +65,7 @@ public class TaskPlanController {
 
     @PutMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "UPDATE", idArg = 0)
     public Result<Void> update(@PathVariable Long id,
                                @Valid @RequestBody TaskSaveRequest request) {
         taskPlanService.update(id, request, accessService.requireCurrent());
@@ -77,6 +80,7 @@ public class TaskPlanController {
      */
     @PostMapping("/{id}/publish")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "PUBLISH", idArg = 0)
     public Result<TaskPlanVO> publish(@PathVariable Long id) {
         return Result.ok("任务发布成功，计划已锁定",
                 taskPlanService.publish(id, accessService.requireCurrent()));
@@ -89,6 +93,7 @@ public class TaskPlanController {
      */
     @PostMapping("/{id}/reassign")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "REASSIGN", idArg = 0)
     public Result<TaskPlanVO> reassign(@PathVariable Long id,
                                        @Valid @RequestBody TaskReassignRequest request) {
         return Result.ok("任务重新分派成功",
@@ -98,6 +103,7 @@ public class TaskPlanController {
     /** 取消尚未开始执行的任务，必须填写取消原因。 */
     @PostMapping("/{id}/cancel")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "CANCEL", idArg = 0)
     public Result<TaskPlanVO> cancel(@PathVariable Long id,
                                      @Valid @RequestBody TaskCancelRequest request) {
         return Result.ok("任务已取消",
@@ -106,6 +112,7 @@ public class TaskPlanController {
 
     @DeleteMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "DELETE", idArg = 0)
     public Result<Void> delete(@PathVariable Long id) {
         taskPlanService.delete(id, accessService.requireCurrent());
         return Result.ok("任务草稿已删除", null);
@@ -113,6 +120,7 @@ public class TaskPlanController {
 
     @PostMapping("/batch-delete")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.ORG_ADMIN})
+    @AuditLog(bizType = "TASK", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDelete(
             @Valid @RequestBody BatchDeleteRequest request) {
         return Result.ok("批量删除完成",

@@ -16,6 +16,10 @@ import edu.bjfu.senzhi.backend.module.taskplan.mapper.TaskMapper;
 import edu.bjfu.senzhi.backend.module.taskplan.service.impl.TaskPlanServiceImpl;
 import edu.bjfu.senzhi.backend.module.taskplan.vo.TaskPlanVO;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import edu.bjfu.senzhi.backend.common.security.AuthContext;
+import edu.bjfu.senzhi.backend.common.security.LoginUser;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -28,6 +32,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TaskLifecycleServiceTest {
+    private final List<String> transitions = new ArrayList<>();
+
+    @BeforeEach
+    void login() {
+        AuthContext.set(new LoginUser(3L, "orgadmin", "test", Collections.singleton("ORG_ADMIN"),
+                false, Collections.singleton(101L)));
+    }
+
+    @AfterEach
+    void logout() { AuthContext.clear(); }
 
     @Test
     void reassignNotifiesPreviousAndNewExecutor() {
@@ -42,6 +56,7 @@ class TaskLifecycleServiceTest {
         assertEquals(2, notifications.messages.size());
         assertTrue(notifications.messages.get(0).contains("重新分派"));
         assertTrue(notifications.messages.get(1).contains("收到新任务"));
+        assertEquals(Collections.singletonList("PENDING_START>PENDING_ACCEPT"), transitions);
     }
 
     @Test
@@ -53,6 +68,7 @@ class TaskLifecycleServiceTest {
 
         assertEquals(1, notifications.messages.size());
         assertTrue(notifications.messages.get(0).contains("天气不适合"));
+        assertEquals(Collections.singletonList("PENDING_START>CANCELLED"), transitions);
     }
 
     @Test
@@ -68,6 +84,7 @@ class TaskLifecycleServiceTest {
         assertThrows(BizException.class,
                 () -> service.cancel(401L, " ", scope()));
         assertTrue(notifications.messages.isEmpty());
+        assertTrue(transitions.isEmpty());
     }
 
     private TaskPlanServiceImpl service(FieldTask task, NotificationService notifications) {
@@ -75,7 +92,7 @@ class TaskLifecycleServiceTest {
                 TaskMapper.class.getClassLoader(),
                 new Class<?>[]{TaskMapper.class},
                 (proxy, method, args) -> {
-                    if ("selectById".equals(method.getName())) {
+                    if ("selectById".equals(method.getName()) || "selectByIdForUpdate".equals(method.getName())) {
                         return task;
                     }
                     if ("reassign".equals(method.getName())
@@ -111,7 +128,9 @@ class TaskLifecycleServiceTest {
                     throw new UnsupportedOperationException(method.getName());
                 });
         return new TaskPlanServiceImpl(taskMapper, siteMapper, null, null,
-                memberMapper, notifications);
+                memberMapper, notifications,
+                (type, id, oldStatus, newStatus, role, sourceOrg, targetOrg, reason) ->
+                        transitions.add(oldStatus + ">" + newStatus));
     }
 
     private FieldTask task(String status, Long executorId) {

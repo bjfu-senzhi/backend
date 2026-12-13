@@ -3,6 +3,9 @@ package edu.bjfu.senzhi.backend.module.expert.service;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.exception.*;
 import edu.bjfu.senzhi.backend.common.security.LoginUser;
+import edu.bjfu.senzhi.backend.common.security.RoleCode;
+import edu.bjfu.senzhi.backend.module.audit.service.BizHistoryService;
+import edu.bjfu.senzhi.backend.module.audit.service.HistoryReason;
 import edu.bjfu.senzhi.backend.module.identify.vo.IdentifyTaskVO;
 import edu.bjfu.senzhi.backend.module.identify.vo.IdentifyResultVO;
 import edu.bjfu.senzhi.backend.module.fieldexec.vo.ObservationVO;
@@ -34,11 +37,12 @@ public class VerificationService implements ExpertVerificationReadService {
     private final ExpertProfileMapper profiles;
     private final SpeciesReadService species;
     private final NotificationService notices;
+    private final BizHistoryService history;
 
     VerificationService(ExpertAccess access, ExpertEvidence evidence, ExpertSources sources, VerificationRequestMapper requests,
-            VerificationMapper rounds, ExpertProfileMapper profiles, SpeciesReadService species, NotificationService notices) {
+            VerificationMapper rounds, ExpertProfileMapper profiles, SpeciesReadService species, NotificationService notices, BizHistoryService history) {
         this.access = access; this.evidence = evidence; this.sources = sources; this.requests = requests; this.rounds = rounds;
-        this.profiles = profiles; this.species = species; this.notices = notices;
+        this.profiles = profiles; this.species = species; this.notices = notices; this.history = history;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -105,6 +109,9 @@ public class VerificationService implements ExpertVerificationReadService {
                 ? PENDING_SUPPLEMENT : COMPLETED;
         changed(rounds.insert(round));
         changed(requests.updateStatus(id, PENDING_REVIEW, next, command.version));
+        history.record("VERIFICATION", id, PENDING_REVIEW.name(), next.name(),
+                actor.isSuperAdmin() && !actor.getRoles().contains("EXPERT") ? RoleCode.SUPER_ADMIN : RoleCode.EXPERT,
+                null, null, next == COMPLETED ? HistoryReason.COMPLETE : HistoryReason.RETURN_FOR_SUPPLEMENT);
         notify(row.getRequesterUserId(), id, next == COMPLETED ? "Verification decision available" : "Verification evidence requested");
         access.audit(actor, "EXPERT", "VERIFICATION_DECISION", id, PENDING_REVIEW, next);
         return round.getId();

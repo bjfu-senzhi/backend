@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.species.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteRequest;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
@@ -79,6 +80,7 @@ public class SpeciesController {
 
     @PostMapping
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.EXPERT})
+    @AuditLog(bizType = "SPECIES", operation = "CREATE", resultId = true)
     public Result<Long> create(@Valid @RequestBody SpeciesSaveRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         Long id = speciesService.create(request, user.getUserId());
@@ -87,6 +89,7 @@ public class SpeciesController {
 
     @PutMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN, RoleCode.EXPERT})
+    @AuditLog(bizType = "SPECIES", operation = "UPDATE", idArg = 0)
     public Result<Void> update(@PathVariable("id") Long id,
                                @Valid @RequestBody SpeciesSaveRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
@@ -96,6 +99,7 @@ public class SpeciesController {
 
     @DeleteMapping("/{id}")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
+    @AuditLog(bizType = "SPECIES", operation = "DELETE", idArg = 0)
     public Result<Void> delete(@PathVariable("id") Long id) {
         speciesService.delete(id);
         return Result.ok("删除成功", null);
@@ -103,6 +107,7 @@ public class SpeciesController {
 
     @PostMapping("/batch-delete")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
+    @AuditLog(bizType = "SPECIES", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDelete(@Valid @RequestBody BatchDeleteRequest request) {
         return Result.ok("批量删除完成", speciesService.batchDelete(request.getIds()));
     }

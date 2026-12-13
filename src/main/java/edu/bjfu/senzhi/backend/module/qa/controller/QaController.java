@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.qa.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.Result;
 import edu.bjfu.senzhi.backend.common.security.AuthContext;
 import edu.bjfu.senzhi.backend.common.security.LoginUser;
@@ -38,6 +39,7 @@ public class QaController {
 
     /** 提问（可在已有会话中续问）。 */
     @PostMapping("/ask")
+    @AuditLog(bizType = "QA", operation = "CALL")
     public Result<QaAnswerVO> ask(@Valid @RequestBody QaAskRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok(qaService.ask(user.getUserId(), request));
@@ -59,6 +61,7 @@ public class QaController {
 
     /** 删除会话。 */
     @DeleteMapping("/sessions/{id}")
+    @AuditLog(bizType = "QA", operation = "DELETE", idArg = 0)
     public Result<Void> delete(@PathVariable Long id) {
         LoginUser user = AuthContext.requireLoginUser();
         qaService.deleteSession(user.getUserId(), id);
@@ -67,6 +70,7 @@ public class QaController {
 
     /** 转交专家：携带原问题与补充背景。 */
     @PostMapping("/messages/{messageId}/transfer")
+    @AuditLog(bizType = "QA", operation = "TRANSFER", idArg = 0)
     public Result<QaAnswerVO> transfer(@PathVariable Long messageId,
                                        @RequestBody Map<String, String> body) {
         LoginUser user = AuthContext.requireLoginUser();

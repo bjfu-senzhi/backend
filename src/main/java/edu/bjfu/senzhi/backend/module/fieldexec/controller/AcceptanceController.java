@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.fieldexec.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.api.Result;
 import edu.bjfu.senzhi.backend.common.security.AuthContext;
@@ -35,6 +36,7 @@ public class AcceptanceController {
 
     /** 提交验收（服务端核验必到点与材料完整性）。 */
     @PostMapping("/submit")
+    @AuditLog(bizType = "ACCEPTANCE", operation = "SUBMIT")
     public Result<AcceptanceVO> submit(@Valid @RequestBody AcceptanceSubmitRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("验收已提交", acceptanceService.submit(request, user.getUserId()));
@@ -43,6 +45,7 @@ public class AcceptanceController {
     /** 管理者审核（通过/退回需补正/驳回）。 */
     @RequireRoles(RoleCode.ORG_ADMIN)
     @PostMapping("/{id}/review")
+    @AuditLog(bizType = "ACCEPTANCE", operation = "REVIEW", idArg = 0, role = "ORG_ADMIN")
     public Result<AcceptanceVO> review(@PathVariable("id") Long id,
                                        @Valid @RequestBody AcceptanceReviewRequest request) {
         LoginUser user = AuthContext.requireLoginUser();

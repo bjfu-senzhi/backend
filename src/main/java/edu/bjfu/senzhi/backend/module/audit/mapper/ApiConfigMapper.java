@@ -29,6 +29,9 @@ public interface ApiConfigMapper {
     // 根据编号查询接口配置
     ApiConfig findById(@Param("id") Long id);
 
+    // 内部执行配置：启用项优先，随后按更新时间和 ID 排序。
+    ApiConfig selectRuntime(@Param("apiType") String apiType);
+
     // 修改接口配置
     int update(ApiConfig record);
 

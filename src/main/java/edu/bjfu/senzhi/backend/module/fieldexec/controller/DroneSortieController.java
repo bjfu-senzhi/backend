@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.fieldexec.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.Result;
 import edu.bjfu.senzhi.backend.common.security.AuthContext;
 import edu.bjfu.senzhi.backend.common.security.LoginUser;
@@ -32,6 +33,7 @@ public class DroneSortieController {
 
     /** 新增/保存架次（编号在同一任务内唯一）。 */
     @PostMapping
+    @AuditLog(bizType = "DRONE_SORTIE", operation = "SAVE", resultId = true)
     public Result<Long> save(@Valid @RequestBody DroneSortieRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("架次已保存", droneSortieService.save(request, user.getUserId()));

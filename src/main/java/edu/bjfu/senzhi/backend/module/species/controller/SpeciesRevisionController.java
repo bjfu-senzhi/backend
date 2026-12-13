@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.species.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.api.Result;
 import edu.bjfu.senzhi.backend.common.security.AuthContext;
@@ -36,6 +37,7 @@ public class SpeciesRevisionController {
 
     @PostMapping
     @RequireLogin
+    @AuditLog(bizType = "SPECIES_REVISION", operation = "APPLY")
     public Result<Void> apply(@Valid @RequestBody RevisionApplyRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         revisionService.apply(request, user.getUserId());
@@ -53,6 +55,7 @@ public class SpeciesRevisionController {
 
     @PostMapping("/{id}/review")
     @RequireRoles({RoleCode.SUPER_ADMIN, RoleCode.SYS_ADMIN})
+    @AuditLog(bizType = "SPECIES_REVISION", operation = "REVIEW", idArg = 0)
     public Result<Void> review(@PathVariable("id") Long id,
                                @Valid @RequestBody RevisionReviewRequest request) {
         LoginUser user = AuthContext.requireLoginUser();

@@ -78,6 +78,12 @@ public class AuditLogAspect {
             }
             data = response.getData();
         }
+        if (auditLog.resultId() && log.getBizId() == null && "SUCCESS".equals(log.getResult())) {
+            Object id = data instanceof java.util.Map ? ((java.util.Map<?, ?>) data).get("id") : data;
+            if (id instanceof Long && (Long) id > 0) {
+                log.setBizId((Long) id);
+            }
+        }
         if (data instanceof BatchDeleteResult) {
             BatchDeleteResult batch = (BatchDeleteResult) data;
             log.setSuccessCount(batch.getSuccessCount());

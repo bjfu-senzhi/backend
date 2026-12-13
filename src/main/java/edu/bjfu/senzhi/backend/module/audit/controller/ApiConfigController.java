@@ -35,7 +35,7 @@ public class ApiConfigController {
     }
 
     @PostMapping
-    @AuditLog(bizType = "API_CONFIG", operation = "CREATE", role = "SUPER_ADMIN")
+    @AuditLog(bizType = "API_CONFIG", operation = "CREATE", role = "SUPER_ADMIN", resultId = true)
     public Result<Map<String, Object>> create(@RequestBody ApiConfigRequest request) {
         return Result.ok(service.create(request));
     }

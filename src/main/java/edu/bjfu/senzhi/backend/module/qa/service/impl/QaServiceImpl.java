@@ -1,6 +1,7 @@
 package edu.bjfu.senzhi.backend.module.qa.service.impl;
 
 import edu.bjfu.senzhi.backend.common.exception.BizException;
+import edu.bjfu.senzhi.backend.module.audit.service.ApiRuntimeService;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
 import edu.bjfu.senzhi.backend.module.knowledge.entity.KgEntity;
 import edu.bjfu.senzhi.backend.module.knowledge.mapper.KgEntityMapper;
@@ -39,15 +40,17 @@ public class QaServiceImpl implements QaService {
     private final QaChatMessageMapper messageMapper;
     private final QaAnswerReferenceMapper referenceMapper;
     private final KgEntityMapper kgEntityMapper;
+    private final ApiRuntimeService apiRuntime;
 
     public QaServiceImpl(QaChatSessionMapper sessionMapper,
                          QaChatMessageMapper messageMapper,
                          QaAnswerReferenceMapper referenceMapper,
-                         KgEntityMapper kgEntityMapper) {
+                         KgEntityMapper kgEntityMapper, ApiRuntimeService apiRuntime) {
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
         this.referenceMapper = referenceMapper;
         this.kgEntityMapper = kgEntityMapper;
+        this.apiRuntime = apiRuntime;
     }
 
     @Override
@@ -56,6 +59,7 @@ public class QaServiceImpl implements QaService {
         if (request == null || request.getQuestion() == null || request.getQuestion().trim().isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "问题不能为空");
         }
+        apiRuntime.requireMock("QA");
         String question = request.getQuestion().trim();
 
         // 1. 会话：为空则新建

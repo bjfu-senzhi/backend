@@ -13,6 +13,8 @@ public @interface AuditLog {
     String role() default "";
     // 对象ID在参数列表中的下标；-1表示不从参数读取。
     int idArg() default -1;
+    // 仅用于返回 Long ID 或 Map 中 id 的新增操作。
+    boolean resultId() default false;
     int sourceOrgArg() default -1;
     int targetOrgArg() default -1;
     // 多角色场景可传入服务端确定的 RoleCode 参数下标。

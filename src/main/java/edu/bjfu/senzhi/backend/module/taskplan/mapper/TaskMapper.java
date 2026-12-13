@@ -25,6 +25,8 @@ public interface TaskMapper {
 
     FieldTask selectById(@Param("id") Long id);
 
+    FieldTask selectByIdForUpdate(@Param("id") Long id);
+
     FieldTask selectByTaskNo(@Param("orgId") Long orgId,
                              @Param("taskNo") String taskNo);
 

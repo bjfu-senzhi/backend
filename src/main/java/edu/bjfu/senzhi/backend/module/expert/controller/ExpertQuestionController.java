@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.expert.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.*;
 import edu.bjfu.senzhi.backend.common.security.*;
 import edu.bjfu.senzhi.backend.module.expert.dto.*;
@@ -20,6 +21,7 @@ public class ExpertQuestionController {
 
     @PostMapping
     @RequireLogin
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "CREATE", resultId = true)
     public Result<Long> create(@Valid @RequestBody ExpertRequests.Question body) {
         return Result.ok(service.create(body));
     }
@@ -72,6 +74,7 @@ public class ExpertQuestionController {
 
     @PostMapping("/{id}/assign")
     @RequireRoles({RoleCode.SYS_ADMIN, RoleCode.SUPER_ADMIN})
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "ASSIGN", idArg = 0)
     public Result<Void> assign(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Assignment body) {
         service.assign(id, body);
         return Result.ok();
@@ -105,6 +108,7 @@ public class ExpertQuestionController {
 
     @PostMapping("/{id}/answer")
     @RequireRoles(RoleCode.EXPERT)
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "ANSWER", idArg = 0)
     public Result<Long> answer(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Text body) {
         return Result.ok(service.turn(id, body, TurnAction.ANSWER));
     }
@@ -124,6 +128,7 @@ public class ExpertQuestionController {
 
     @PutMapping("/{id}/publication")
     @RequireLogin
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "PUBLISH", idArg = 0)
     public Result<Void> publish(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Publication body) {
         service.publish(id, body);
         return Result.ok();
@@ -131,6 +136,7 @@ public class ExpertQuestionController {
 
     @PostMapping("/{id}/archive")
     @RequireLogin
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "ARCHIVE", idArg = 0)
     public Result<Void> archive(@PathVariable("id") Long id, @Valid @RequestBody ExpertRequests.Version body) {
         service.archive(id, body.version);
         return Result.ok();
@@ -138,6 +144,7 @@ public class ExpertQuestionController {
 
     @PostMapping("/batch-archive")
     @RequireLogin
+    @AuditLog(bizType = "EXPERT_QUESTION", operation = "BATCH_ARCHIVE")
     public Result<BatchDeleteResult> archiveBatch(@Valid @RequestBody ExpertRequests.ArchiveBatch body) {
         return Result.ok(service.archiveBatch(body));
     }

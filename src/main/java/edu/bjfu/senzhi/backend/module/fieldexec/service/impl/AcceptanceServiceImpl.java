@@ -1,5 +1,9 @@
 package edu.bjfu.senzhi.backend.module.fieldexec.service.impl;
 
+import edu.bjfu.senzhi.backend.common.security.AuthContext;
+import edu.bjfu.senzhi.backend.common.security.RoleCode;
+import edu.bjfu.senzhi.backend.module.audit.service.BizHistoryService;
+import edu.bjfu.senzhi.backend.module.audit.service.HistoryReason;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
 import edu.bjfu.senzhi.backend.common.exception.BizException;
 import edu.bjfu.senzhi.backend.common.exception.ErrorCode;
@@ -35,10 +39,12 @@ public class AcceptanceServiceImpl implements AcceptanceService {
 
     private final TaskAcceptanceMapper mapper;
     private final FieldReportService reports;
+    private final BizHistoryService history;
 
-    public AcceptanceServiceImpl(TaskAcceptanceMapper mapper, FieldReportService reports) {
+    public AcceptanceServiceImpl(TaskAcceptanceMapper mapper, FieldReportService reports, BizHistoryService history) {
         this.mapper = mapper;
         this.reports = reports;
+        this.history = history;
     }
 
     @Override
@@ -131,6 +137,11 @@ public class AcceptanceServiceImpl implements AcceptanceService {
         if (mapper.update(entity) != 1) {
             throw new BizException(ErrorCode.CONFLICT, "该验收记录已被审核，请刷新");
         }
+        RoleCode role = AuthContext.isSuperAdmin() ? RoleCode.SUPER_ADMIN : RoleCode.ORG_ADMIN;
+        HistoryReason reason = target == AcceptanceStatus.APPROVED ? HistoryReason.APPROVE
+                : target == AcceptanceStatus.NEED_FIX ? HistoryReason.RETURN_FOR_SUPPLEMENT : HistoryReason.REJECT;
+        history.record("ACCEPTANCE", id, AcceptanceStatus.SUBMITTED.getCode(), target.getCode(),
+                role, entity.getUnitId(), entity.getUnitId(), reason);
         return toVO(entity);
     }
 

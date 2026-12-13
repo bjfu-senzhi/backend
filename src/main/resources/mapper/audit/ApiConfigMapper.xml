@@ -142,6 +142,16 @@
     </select>
 
 
+    <!-- 仅供后端服务使用，不能直接返回前端。 -->
+    <select id="selectRuntime" resultMap="ApiConfigResultMap">
+        SELECT id, api_name, api_type, api_url, model_name, api_key_encrypted,
+               call_mode, enabled, timeout_ms, created_at, updated_at, updated_by, is_deleted
+        FROM sys_api_config
+        WHERE api_type = #{apiType} AND is_deleted = 0
+        ORDER BY enabled DESC, updated_at DESC, id DESC
+        LIMIT 1
+    </select>
+
     <!-- 修改接口配置 -->
     <update id="update"
             parameterType="edu.bjfu.senzhi.backend.module.audit.entity.ApiConfig">

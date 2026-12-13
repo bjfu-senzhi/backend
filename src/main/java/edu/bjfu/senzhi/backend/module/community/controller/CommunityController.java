@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.community.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteRequest;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
@@ -65,6 +66,7 @@ public class CommunityController {
 
     @PostMapping("/posts")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "CREATE")
     public Result<CommunityPost> create(@Valid @RequestBody PostSaveRequest request) {
         Long userId = AuthContext.getCurrentUserId();
         return Result.ok("帖子已保存", communityService.create(userId, request));
@@ -72,6 +74,7 @@ public class CommunityController {
 
     @PutMapping("/posts/{id}")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "UPDATE", idArg = 0)
     public Result<CommunityPost> update(@PathVariable Long id,
                                         @Valid @RequestBody PostSaveRequest request) {
         return Result.ok("帖子已更新", communityService.update(AuthContext.getCurrentUserId(), id, request));
@@ -79,6 +82,7 @@ public class CommunityController {
 
     @PostMapping("/posts/{id}/submit")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "SUBMIT", idArg = 0)
     public Result<Void> submit(@PathVariable Long id) {
         communityService.submit(AuthContext.getCurrentUserId(), id);
         return Result.ok("帖子已提交审核", null);
@@ -92,6 +96,7 @@ public class CommunityController {
 
     @DeleteMapping("/posts/{id}")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "DELETE", idArg = 0)
     public Result<Void> delete(@PathVariable Long id) {
         LoginUser user = AuthContext.requireLoginUser();
         communityService.delete(user.getUserId(), id, isAdmin(user));
@@ -100,6 +105,7 @@ public class CommunityController {
 
     @PostMapping("/posts/batch-delete")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDeletePosts(@Valid @RequestBody BatchDeleteRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok(communityService.deleteBatch(user.getUserId(), request.getIds(), isAdmin(user)));
@@ -123,6 +129,7 @@ public class CommunityController {
 
     @PostMapping("/comments/batch-delete")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_COMMENT", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDeleteComments(@Valid @RequestBody BatchDeleteRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok(communityService.deleteComments(
@@ -137,6 +144,7 @@ public class CommunityController {
 
     @PostMapping("/reports")
     @RequireLogin
+    @AuditLog(bizType = "COMMUNITY_REPORT", operation = "CREATE", resultId = true)
     public Result<Long> report(@Valid @RequestBody ReportCreateRequest request) {
         return Result.ok("举报已提交",
                 communityService.createReport(AuthContext.getCurrentUserId(), request));
@@ -150,6 +158,7 @@ public class CommunityController {
 
     @PostMapping("/admin/posts/{id}/review")
     @RequireRoles({RoleCode.SYS_ADMIN, RoleCode.SUPER_ADMIN})
+    @AuditLog(bizType = "COMMUNITY_POST", operation = "REVIEW", idArg = 0)
     public Result<CommunityPost> review(@PathVariable Long id,
                                         @Valid @RequestBody ReviewRequest request) {
         return Result.ok("审核操作已完成",
@@ -164,6 +173,7 @@ public class CommunityController {
 
     @PostMapping("/admin/reports/{id}/handle")
     @RequireRoles({RoleCode.SYS_ADMIN, RoleCode.SUPER_ADMIN})
+    @AuditLog(bizType = "COMMUNITY_REPORT", operation = "HANDLE", idArg = 0)
     public Result<Void> handleReport(@PathVariable Long id,
                                      @Valid @RequestBody ReportHandleRequest request) {
         communityService.handleReport(AuthContext.getCurrentUserId(), id, request);

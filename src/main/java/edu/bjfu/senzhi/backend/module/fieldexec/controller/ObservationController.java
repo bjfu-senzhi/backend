@@ -1,5 +1,6 @@
 package edu.bjfu.senzhi.backend.module.fieldexec.controller;
 
+import edu.bjfu.senzhi.backend.module.audit.annotation.AuditLog;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteRequest;
 import edu.bjfu.senzhi.backend.common.api.BatchDeleteResult;
 import edu.bjfu.senzhi.backend.common.api.PageResult;
@@ -36,6 +37,7 @@ public class ObservationController {
 
     /** 保存草稿或提交观察记录（媒体经 M4 服务入库）。 */
     @PostMapping
+    @AuditLog(bizType = "OBSERVATION", operation = "SAVE", resultId = true)
     public Result<Long> save(@Valid @RequestBody ObservationCreateRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("保存成功", observationService.save(request, user.getUserId()));
@@ -61,6 +63,7 @@ public class ObservationController {
 
     /** 逻辑删除单条。 */
     @DeleteMapping("/{id}")
+    @AuditLog(bizType = "OBSERVATION", operation = "DELETE", idArg = 0)
     public Result<Void> delete(@PathVariable Long id) {
         LoginUser user = AuthContext.requireLoginUser();
         observationService.delete(id, user.getUserId(), isAdmin(user));
@@ -69,6 +72,7 @@ public class ObservationController {
 
     /** 批量逻辑删除。 */
     @PostMapping("/batch-delete")
+    @AuditLog(bizType = "OBSERVATION", operation = "BATCH_DELETE")
     public Result<BatchDeleteResult> batchDelete(@Valid @RequestBody BatchDeleteRequest request) {
         LoginUser user = AuthContext.requireLoginUser();
         return Result.ok("批量删除完成",

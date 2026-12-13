@@ -138,6 +138,18 @@
         WHERE id = #{id} AND is_deleted = 0
     </select>
 
+    <select id="selectByIdForUpdate" resultMap="TaskResultMap">
+        SELECT id, task_no, project_id, org_id, work_area_id, zone_id, name,
+               execution_type, target_species, objective, priority, leader_id, executor_id,
+               start_at, end_at, material_requirement, task_boundary_json, survey_area_json,
+               takeoff_lng, takeoff_lat, planned_route_json, image_requirement, status,
+               snapshot_version, plan_json, published_by, published_at, cancel_reason,
+               is_deleted, created_at, updated_at
+        FROM field_task
+        WHERE id = #{id} AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
     <select id="selectByTaskNo" resultMap="TaskResultMap">
         SELECT id, task_no, project_id, org_id, work_area_id, zone_id, name,
                execution_type, target_species, objective, priority, leader_id, executor_id,
