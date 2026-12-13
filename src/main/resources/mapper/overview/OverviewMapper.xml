@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.overview.mapper.OverviewMapper">
+
+  <!-- 公共分类：沿用原有递归分类树，确定物种所属的界。 -->
+  <sql id="TaxonCte">
+    WITH RECURSIVE taxon_kingdom AS (
+      SELECT id, name AS kingdom_name
+      FROM bio_taxon WHERE taxon_rank='KINGDOM' AND is_deleted=0
+      UNION ALL
+      SELECT child.id, parent.kingdom_name
+      FROM bio_taxon child JOIN taxon_kingdom parent ON child.parent_id=parent.id
+      WHERE child.is_deleted=0
+    ), valid_species AS (
+      SELECT s.id, s.cn_name, tk.kingdom_name
+      FROM bio_species s JOIN taxon_kingdom tk ON tk.id=s.taxon_id
+      WHERE s.is_deleted=0 AND s.status=1
+        AND tk.kingdom_name IN ('动物界','植物界')
+    ),
+    <!-- 确定每条观察实际所属区域：优先观察分区，其次任务分区、任务作业区。 -->
+    located_observation AS (
+      SELECT o.*, COALESCE(o.zone_id, ft.zone_id, ft.work_area_id) AS actual_area_id
+      FROM field_observation o
+      LEFT JOIN field_task ft ON ft.id=o.task_id AND ft.is_deleted=0
+      WHERE o.is_deleted=0
+    ),
+    <!-- 地理范围独立于日期和分类；供样本、观察共享。 -->
+    geo_observation AS (
+      SELECT o.* FROM located_observation o
+      LEFT JOIN field_work_area a ON a.id=o.actual_area_id AND a.is_deleted=0 AND a.status='ACTIVE'
+      WHERE 1=1
+      <if test="q.orgId != null">AND o.unit_id=#{q.orgId}</if>
+      <if test="q.areaId != null">AND (a.id=#{q.areaId} OR a.parent_id=#{q.areaId})</if>
+    ),
+    filtered_observation AS (
+      SELECT o.* FROM geo_observation o
+      LEFT JOIN valid_species v ON v.id=o.species_id
+      WHERE o.observe_at &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+        AND o.observe_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+      <if test="q.bioType == 'ANIMAL'">AND v.kingdom_name='动物界'</if>
+      <if test="q.bioType == 'PLANT'">AND v.kingdom_name='植物界'</if>
+    ),
+    filtered_sample AS (
+      SELECT sm.* FROM bio_species_sample sm
+      JOIN sys_file f ON f.id=sm.file_id AND f.is_deleted=0
+      LEFT JOIN valid_species v ON v.id=sm.species_id
+      WHERE sm.is_deleted=0
+        AND (sm.species_id IS NULL OR v.id IS NOT NULL)
+        AND sm.created_at &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+        AND sm.created_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+      <if test="q.bioType == 'ANIMAL'">AND v.kingdom_name='动物界'</if>
+      <if test="q.bioType == 'PLANT'">AND v.kingdom_name='植物界'</if>
+      <!-- M8 使用 media_sample_ids 记录已有样本。EXISTS 不会重复计数。 -->
+      <if test="q.orgId != null or q.areaId != null">
+        AND EXISTS (
+          SELECT 1 FROM geo_observation o
+          WHERE o.id=sm.observation_id
+             OR (sm.observation_id IS NULL AND FIND_IN_SET(CAST(sm.id AS CHAR), REPLACE(o.media_sample_ids, ' ', '')) &gt; 0)
+        )
+      </if>
+    ),
+    <!-- 全局是有效物种目录；选择地理范围后仅统计该范围实际关联的物种。 -->
+    scoped_species AS (
+      SELECT v.* FROM valid_species v WHERE 1=1
+      <if test="q.bioType == 'ANIMAL'">AND v.kingdom_name='动物界'</if>
+      <if test="q.bioType == 'PLANT'">AND v.kingdom_name='植物界'</if>
+      <if test="q.orgId != null or q.areaId != null">
+        AND (EXISTS(SELECT 1 FROM filtered_observation o WHERE o.species_id=v.id)
+          OR EXISTS(SELECT 1 FROM filtered_sample sm WHERE sm.species_id=v.id))
+      </if>
+    )
+  </sql>
+
+  <!-- 任务没有结构化物种 ID，因此仅应用日期与地理条件。 -->
+  <sql id="TaskWhere">
+    ft.is_deleted=0
+    AND ft.created_at &gt;= CONCAT(#{q.startDate}, ' 00:00:00')
+    AND ft.created_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+    <if test="q.orgId != null">AND ft.org_id=#{q.orgId}</if>
+    <if test="q.areaId != null">AND (ft.work_area_id=#{q.areaId} OR ft.zone_id=#{q.areaId})</if>
+  </sql>
+  <sql id="AreaWhere">
+    a.is_deleted=0 AND a.status='ACTIVE'
+    <if test="q.orgId != null">AND a.org_id=#{q.orgId}</if>
+    <if test="q.areaId != null">AND (a.id=#{q.areaId} OR a.parent_id=#{q.areaId})</if>
+  </sql>
+
+  <select id="selectSummary" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT
+      (SELECT COUNT(DISTINCT id) FROM scoped_species) AS speciesTotal,
+      (SELECT COUNT(DISTINCT id) FROM scoped_species WHERE kingdom_name='动物界') AS animalSpecies,
+      (SELECT COUNT(DISTINCT id) FROM scoped_species WHERE kingdom_name='植物界') AS plantSpecies,
+      (SELECT COUNT(DISTINCT id) FROM filtered_observation) AS observationTotal,
+      (SELECT COUNT(DISTINCT id) FROM filtered_observation WHERE species_id IS NULL) AS unidentifiedObservationTotal,
+      (SELECT COUNT(DISTINCT a.id) FROM field_work_area a WHERE <include refid="AreaWhere"/>) AS workAreaTotal,
+      (SELECT COUNT(DISTINCT st.id) FROM field_survey_site st JOIN field_task ft ON ft.id=st.task_id
+        WHERE st.is_deleted=0 AND <include refid="TaskWhere"/>) AS surveySiteTotal,
+      (SELECT COUNT(DISTINCT st.id) FROM field_survey_site st JOIN field_task ft ON ft.id=st.task_id
+        WHERE st.is_deleted=0 AND st.site_type='POINT' AND <include refid="TaskWhere"/>) AS surveyPointTotal,
+      (SELECT COUNT(DISTINCT st.id) FROM field_survey_site st JOIN field_task ft ON ft.id=st.task_id
+        WHERE st.is_deleted=0 AND st.site_type='LINE' AND <include refid="TaskWhere"/>) AS surveyLineTotal,
+      (SELECT COUNT(DISTINCT ft.id) FROM field_task ft WHERE <include refid="TaskWhere"/>) AS taskTotal,
+      (SELECT COUNT(DISTINCT id) FROM filtered_sample) AS sampleTotal,
+      (SELECT COUNT(DISTINCT id) FROM filtered_sample WHERE species_id IS NULL) AS unidentifiedSampleTotal,
+      (SELECT COUNT(DISTINCT u.id) FROM sys_user u WHERE u.status=1 AND u.is_deleted=0) AS activeUserTotal,
+      (SELECT COUNT(DISTINCT g.id) FROM org_organization g WHERE g.status='ACTIVE' AND g.is_deleted=0
+        <if test="q.orgId != null">AND g.id=#{q.orgId}</if>
+        <if test="q.areaId != null">AND EXISTS(SELECT 1 FROM field_work_area a WHERE a.org_id=g.id AND <include refid="AreaWhere"/>)</if>) AS organizationTotal
+  </select>
+
+  <select id="selectTaskStatusStats" resultType="map">
+    SELECT ft.status AS status, COUNT(DISTINCT ft.id) AS total
+    FROM field_task ft WHERE <include refid="TaskWhere"/>
+    GROUP BY ft.status ORDER BY total DESC, ft.status
+  </select>
+
+  <select id="selectObservationTrend" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT DATE(observe_at) AS statDate, COUNT(DISTINCT id) AS observationCount,
+      COUNT(DISTINCT CASE WHEN species_id IS NULL THEN id END) AS unidentifiedCount
+    FROM filtered_observation GROUP BY DATE(observe_at) ORDER BY statDate
+  </select>
+
+  <select id="selectSampleTypeStats" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT sample_type AS sampleType, COUNT(DISTINCT id) AS sampleCount,
+      COUNT(DISTINCT CASE WHEN species_id IS NULL THEN id END) AS unidentifiedCount
+    FROM filtered_sample GROUP BY sample_type ORDER BY sample_type
+  </select>
+
+  <!-- LEFT JOIN 保留没有样本的物种；待鉴定使用虚拟编号 0，便于下钻。 -->
+  <select id="selectSpeciesSampleStats" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT s.id AS speciesId, s.cn_name AS speciesName, s.kingdom_name AS bioType,
+      COUNT(DISTINCT CASE WHEN sm.sample_type='IMAGE' THEN sm.id END) AS imageCount,
+      COUNT(DISTINCT CASE WHEN sm.sample_type='AUDIO' THEN sm.id END) AS audioCount,
+      COUNT(DISTINCT sm.id) AS sampleCount
+    FROM scoped_species s LEFT JOIN filtered_sample sm ON sm.species_id=s.id
+    GROUP BY s.id, s.cn_name, s.kingdom_name
+    <if test="q.bioType == 'ALL'">
+      UNION ALL
+      SELECT 0 AS speciesId, '待鉴定' AS speciesName, 'UNKNOWN' AS bioType,
+        COUNT(DISTINCT CASE WHEN sm.sample_type='IMAGE' THEN sm.id END) AS imageCount,
+        COUNT(DISTINCT CASE WHEN sm.sample_type='AUDIO' THEN sm.id END) AS audioCount,
+        COUNT(DISTINCT sm.id) AS sampleCount
+      FROM filtered_sample sm WHERE sm.species_id IS NULL
+    </if>
+    ORDER BY speciesId
+  </select>
+
+  <!-- 父区包含直属分区。全局总数另行去重，不能将地图点位数字直接相加。 -->
+  <select id="selectMapPoints" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT a.id AS areaId, a.name AS areaName, a.admin_region AS adminRegion,
+      a.center_lng AS longitude, a.center_lat AS latitude, a.boundary_json AS boundaryJson,
+      a.parent_id AS parentId, COUNT(DISTINCT o.id) AS observationCount,
+      COUNT(DISTINCT v.id) AS speciesCount
+    FROM field_work_area a
+    LEFT JOIN field_work_area child ON child.parent_id=a.id AND child.is_deleted=0 AND child.status='ACTIVE'
+    LEFT JOIN filtered_observation o ON o.actual_area_id=a.id OR o.actual_area_id=child.id
+    LEFT JOIN valid_species v ON v.id=o.species_id
+    WHERE <include refid="AreaWhere"/>
+    GROUP BY a.id, a.name, a.admin_region, a.center_lng, a.center_lat, a.boundary_json, a.parent_id
+    ORDER BY a.id
+  </select>
+
+  <select id="countObservationDetails" resultType="long">
+    <include refid="TaxonCte"/>
+    SELECT COUNT(DISTINCT id) FROM filtered_observation
+  </select>
+  <select id="selectObservationDetails" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT o.id AS observationId, o.observe_at AS observeAt, o.tentative_species AS tentativeSpecies,
+      o.species_id AS speciesId, v.cn_name AS speciesName, o.quantity, o.habitat, o.status,
+      o.unit_id AS orgId, g.name AS orgName, a.id AS areaId, a.name AS areaName,
+      o.lng AS longitude, o.lat AS latitude
+    FROM filtered_observation o
+    LEFT JOIN valid_species v ON v.id=o.species_id
+    LEFT JOIN org_organization g ON g.id=o.unit_id AND g.is_deleted=0
+    LEFT JOIN field_work_area a ON a.id=o.actual_area_id AND a.is_deleted=0
+    ORDER BY o.observe_at DESC, o.id DESC LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="selectOrganizations" resultType="map">
+    SELECT id AS orgId, name AS orgName FROM org_organization
+    WHERE is_deleted=0 AND status='ACTIVE' ORDER BY name,id
+  </select>
+  <select id="selectWorkAreas" resultType="map">
+    SELECT id AS areaId, org_id AS orgId, name AS areaName, parent_id AS parentId, admin_region AS adminRegion
+    FROM field_work_area WHERE is_deleted=0 AND status='ACTIVE'
+    <if test="orgId != null">AND org_id=#{orgId}</if>
+    ORDER BY org_id,parent_id,id
+  </select>
+
+  <sql id="SpeciesSampleWhere">
+    <choose>
+      <when test="speciesId == 0">sm.species_id IS NULL</when>
+      <otherwise>sm.species_id=#{speciesId}</otherwise>
+    </choose>
+    <if test="q.sampleType != null">AND sm.sample_type=#{q.sampleType}</if>
+  </sql>
+  <select id="countSpeciesSamples" resultType="long">
+    <include refid="TaxonCte"/>
+    SELECT COUNT(DISTINCT sm.id) FROM filtered_sample sm WHERE <include refid="SpeciesSampleWhere"/>
+  </select>
+  <select id="selectSpeciesSamples" resultType="map">
+    <include refid="TaxonCte"/>
+    SELECT sm.id AS sampleId, sm.species_id AS speciesId, v.cn_name AS speciesName,
+      sm.sample_type AS sampleType, sm.source_type AS sourceType, sm.created_at AS createdAt,
+      sm.collected_at AS collectedAt, sm.remark, sm.observation_id AS observationId,
+      f.id AS fileId, f.original_name AS originalName, f.media_category AS mediaCategory,
+      f.file_size AS fileSize, f.access_scope AS accessScope
+    FROM filtered_sample sm JOIN sys_file f ON f.id=sm.file_id
+    LEFT JOIN valid_species v ON v.id=sm.species_id
+    WHERE <include refid="SpeciesSampleWhere"/>
+    ORDER BY sm.created_at DESC,sm.id DESC LIMIT #{offset},#{limit}
+  </select>
+</mapper>
