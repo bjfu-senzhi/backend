@@ -2,8 +2,8 @@
   "openapi": "3.0.1",
   "info": {
     "title": "M9 Overview",
-    "version": "1.0.0",
-    "description": "与Overview第二阶段修复及2026-12-13本地实测接口一致。使用M1 HttpSession登录；不包含其他模块接口或登录凭据。服务前置URL在本地环境配置，包含/senzhi。"
+    "version": "1.1.0",
+    "description": "与Overview第二阶段修复及2026-12-13本地实测接口一致。使用M1 HttpSession登录；不包含其他模块接口或登录凭据。服务前置URL在本地环境配置，包含/senzhi。 第三阶段补充无人机架次关联样本统计，保持原有接口路径。"
   },
   "tags": [
     {
@@ -714,6 +714,11 @@
           "sampleTotal": {
             "type": "integer",
             "format": "int64"
+          },
+          "droneSampleTotal": {
+            "type": "integer",
+            "format": "int64",
+            "description": "当前筛选范围内有效架次关联的去重样本数，是 sampleTotal 的子集"
           }
         }
       },
@@ -786,6 +791,11 @@
           },
           "bioType": {
             "type": "string"
+          },
+          "droneSampleCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "该物种（含待鉴定分组）关联无人机架次的去重样本数"
           }
         }
       },
@@ -959,6 +969,14 @@
           "accessScope": {
             "type": "string",
             "nullable": true
+          },
+          "droneLinked": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "当前地理筛选范围内是否关联有效无人机架次：1是，0否"
           }
         }
       },

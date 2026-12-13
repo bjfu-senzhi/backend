@@ -40,8 +40,27 @@
       <if test="q.bioType == 'ANIMAL'">AND v.kingdom_name='动物界'</if>
       <if test="q.bioType == 'PLANT'">AND v.kingdom_name='植物界'</if>
     ),
+    <!-- 架次与样本通过 M8 的逗号分隔样本 ID 关联；不写入 M8 表。 -->
+    geo_sortie AS (
+      SELECT d.id, d.media_sample_ids
+      FROM field_drone_sortie d
+      JOIN field_task ft ON ft.id=d.task_id AND ft.is_deleted=0
+      LEFT JOIN field_work_area a ON a.id=COALESCE(d.zone_id, ft.zone_id, ft.work_area_id)
+        AND a.is_deleted=0 AND a.status='ACTIVE'
+      WHERE d.is_deleted=0
+      <if test="q.orgId != null">AND d.unit_id=#{q.orgId}</if>
+      <if test="q.areaId != null">AND (a.id=#{q.areaId} OR a.parent_id=#{q.areaId})</if>
+    ),
+    drone_sample_ids AS (
+      SELECT DISTINCT sm.id AS sample_id
+      FROM bio_species_sample sm
+      JOIN geo_sortie d ON FIND_IN_SET(CAST(sm.id AS CHAR), REPLACE(d.media_sample_ids, ' ', '')) &gt; 0
+      WHERE sm.is_deleted=0
+    ),
     filtered_sample AS (
-      SELECT sm.* FROM bio_species_sample sm
+      SELECT sm.*, CASE WHEN ds.sample_id IS NULL THEN 0 ELSE 1 END AS drone_linked
+      FROM bio_species_sample sm
+      LEFT JOIN drone_sample_ids ds ON ds.sample_id=sm.id
       JOIN sys_file f ON f.id=sm.file_id AND f.is_deleted=0
       LEFT JOIN valid_species v ON v.id=sm.species_id
       WHERE sm.is_deleted=0
@@ -52,11 +71,11 @@
       <if test="q.bioType == 'PLANT'">AND v.kingdom_name='植物界'</if>
       <!-- M8 使用 media_sample_ids 记录已有样本。EXISTS 不会重复计数。 -->
       <if test="q.orgId != null or q.areaId != null">
-        AND EXISTS (
+        AND (EXISTS (
           SELECT 1 FROM geo_observation o
           WHERE o.id=sm.observation_id
              OR (sm.observation_id IS NULL AND FIND_IN_SET(CAST(sm.id AS CHAR), REPLACE(o.media_sample_ids, ' ', '')) &gt; 0)
-        )
+        ) OR ds.sample_id IS NOT NULL)
       </if>
     ),
     <!-- 全局是有效物种目录；选择地理范围后仅统计该范围实际关联的物种。 -->
@@ -102,6 +121,7 @@
         WHERE st.is_deleted=0 AND st.site_type='LINE' AND <include refid="TaskWhere"/>) AS surveyLineTotal,
       (SELECT COUNT(DISTINCT ft.id) FROM field_task ft WHERE <include refid="TaskWhere"/>) AS taskTotal,
       (SELECT COUNT(DISTINCT id) FROM filtered_sample) AS sampleTotal,
+      (SELECT COUNT(DISTINCT id) FROM filtered_sample WHERE drone_linked=1) AS droneSampleTotal,
       (SELECT COUNT(DISTINCT id) FROM filtered_sample WHERE species_id IS NULL) AS unidentifiedSampleTotal,
       (SELECT COUNT(DISTINCT u.id) FROM sys_user u WHERE u.status=1 AND u.is_deleted=0) AS activeUserTotal,
       (SELECT COUNT(DISTINCT g.id) FROM org_organization g WHERE g.status='ACTIVE' AND g.is_deleted=0
@@ -135,7 +155,8 @@
     SELECT s.id AS speciesId, s.cn_name AS speciesName, s.kingdom_name AS bioType,
       COUNT(DISTINCT CASE WHEN sm.sample_type='IMAGE' THEN sm.id END) AS imageCount,
       COUNT(DISTINCT CASE WHEN sm.sample_type='AUDIO' THEN sm.id END) AS audioCount,
-      COUNT(DISTINCT sm.id) AS sampleCount
+      COUNT(DISTINCT sm.id) AS sampleCount,
+      COUNT(DISTINCT CASE WHEN sm.drone_linked=1 THEN sm.id END) AS droneSampleCount
     FROM scoped_species s LEFT JOIN filtered_sample sm ON sm.species_id=s.id
     GROUP BY s.id, s.cn_name, s.kingdom_name
     <if test="q.bioType == 'ALL'">
@@ -143,7 +164,8 @@
       SELECT 0 AS speciesId, '待鉴定' AS speciesName, 'UNKNOWN' AS bioType,
         COUNT(DISTINCT CASE WHEN sm.sample_type='IMAGE' THEN sm.id END) AS imageCount,
         COUNT(DISTINCT CASE WHEN sm.sample_type='AUDIO' THEN sm.id END) AS audioCount,
-        COUNT(DISTINCT sm.id) AS sampleCount
+        COUNT(DISTINCT sm.id) AS sampleCount,
+        COUNT(DISTINCT CASE WHEN sm.drone_linked=1 THEN sm.id END) AS droneSampleCount
       FROM filtered_sample sm WHERE sm.species_id IS NULL
     </if>
     ORDER BY speciesId
@@ -209,6 +231,7 @@
     SELECT sm.id AS sampleId, sm.species_id AS speciesId, v.cn_name AS speciesName,
       sm.sample_type AS sampleType, sm.source_type AS sourceType, sm.created_at AS createdAt,
       sm.collected_at AS collectedAt, sm.remark, sm.observation_id AS observationId,
+      sm.drone_linked AS droneLinked,
       f.id AS fileId, f.original_name AS originalName, f.media_category AS mediaCategory,
       f.file_size AS fileSize, f.access_scope AS accessScope
     FROM filtered_sample sm JOIN sys_file f ON f.id=sm.file_id
