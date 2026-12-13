@@ -1,0 +1,286 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "M9 Public Home",
+    "version": "1.0.0",
+    "description": "公开首页聚合，无需登录；本地环境前置 URL 含 /senzhi。仅公开数据，不提供现场位置。"
+  },
+  "tags": [
+    {
+      "name": "M9-Public-Home"
+    }
+  ],
+  "paths": {
+    "/api/public/home": {
+      "get": {
+        "tags": [
+          "M9-Public-Home"
+        ],
+        "summary": "公开首页聚合",
+        "operationId": "getPublicHome",
+        "security": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "每个推荐列表的最大条数",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 6
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/HomeData"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HomeStats": {
+        "type": "object",
+        "properties": {
+          "speciesCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publicPostCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sciencePostCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "communityPostCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "speciesCount",
+          "publicPostCount",
+          "sciencePostCount",
+          "communityPostCount"
+        ]
+      },
+      "HomeSpecies": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cnName": {
+            "type": "string"
+          },
+          "scientificName": {
+            "type": "string"
+          },
+          "protectedLevel": {
+            "type": "string",
+            "nullable": true
+          },
+          "viewCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "imageFileId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "cnName",
+          "scientificName",
+          "protectedLevel",
+          "viewCount",
+          "imageFileId"
+        ]
+      },
+      "HomePost": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "SCIENCE",
+              "OBSERVATION",
+              "IDENTIFY"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "description": "已公开时间，服务器序列化格式"
+          },
+          "coverFileId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "title",
+          "publishedAt",
+          "coverFileId"
+        ]
+      },
+      "HomeLocationPolicy": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN"
+            ]
+          },
+          "displayText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "displayText"
+        ]
+      },
+      "HomeData": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/HomeStats"
+          },
+          "recommendedSpecies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeSpecies"
+            }
+          },
+          "sciencePosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomePost"
+            }
+          },
+          "communityPosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomePost"
+            }
+          },
+          "locationPolicy": {
+            "$ref": "#/components/schemas/HomeLocationPolicy"
+          }
+        },
+        "required": [
+          "generatedAt",
+          "stats",
+          "recommendedSpecies",
+          "sciencePosts",
+          "communityPosts",
+          "locationPolicy"
+        ]
+      }
+    }
+  }
+}

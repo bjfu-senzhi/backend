@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.overview.mapper.PublicHomeMapper">
+    <!-- 首页只读已发布物种，排除逻辑删除物种及所属分类。 -->
+    <sql id="PublicSpecies">
+        FROM bio_species s JOIN bio_taxon t ON t.id = s.taxon_id
+        WHERE s.is_deleted = 0 AND s.status = 1 AND t.is_deleted = 0
+    </sql>
+
+    <!-- M5 未保存公开分类快照；首页只取 PUBLISHED，重审中暂不推荐。 -->
+    <sql id="PublicPostWhere">
+        p.is_deleted = 0 AND p.status = 'PUBLISHED'
+        AND p.published_at IS NOT NULL AND p.published_title IS NOT NULL
+        AND p.published_content IS NOT NULL
+    </sql>
+
+    <select id="selectStats" resultType="map">
+        SELECT
+            (SELECT COUNT(*) <include refid="PublicSpecies"/>) AS speciesCount,
+            (SELECT COUNT(*) FROM cms_post p WHERE <include refid="PublicPostWhere"/>) AS publicPostCount,
+            (SELECT COUNT(*) FROM cms_post p WHERE <include refid="PublicPostWhere"/>
+                AND p.category = 'SCIENCE') AS sciencePostCount,
+            (SELECT COUNT(*) FROM cms_post p WHERE <include refid="PublicPostWhere"/>
+                AND p.category IN ('OBSERVATION', 'IDENTIFY')) AS communityPostCount
+    </select>
+
+    <select id="selectRecommendedSpecies" resultType="map">
+        SELECT s.id AS id, s.cn_name AS cnName, s.scientific_name AS scientificName,
+               s.protected_level AS protectedLevel, s.view_count AS viewCount,
+               f.id AS imageFileId
+        FROM bio_species s
+        JOIN bio_taxon t ON t.id = s.taxon_id
+        LEFT JOIN sys_file f ON f.id = s.image_file_id AND f.is_deleted = 0
+            AND f.access_scope = 'PUBLIC' AND f.media_category = 'IMAGE'
+        WHERE s.is_deleted = 0 AND s.status = 1 AND t.is_deleted = 0
+        ORDER BY s.view_count DESC, s.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectPublicPosts" resultType="map">
+        <!-- 仅标题及公开封面。禁止读取工作版本、观察关联、内部备注和正文。 -->
+        SELECT p.id AS id, p.category AS category, p.published_title AS title,
+               p.published_at AS publishedAt, f.id AS coverFileId
+        FROM cms_post p
+        LEFT JOIN sys_file f ON f.id = p.published_cover_file_id AND f.is_deleted = 0
+            AND f.access_scope = 'PUBLIC' AND f.media_category = 'IMAGE'
+        WHERE <include refid="PublicPostWhere"/>
+        <choose>
+            <when test="science">AND p.category = 'SCIENCE'</when>
+            <otherwise>AND p.category IN ('OBSERVATION', 'IDENTIFY')</otherwise>
+        </choose>
+        ORDER BY p.published_at DESC, p.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

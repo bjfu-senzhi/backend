@@ -1,0 +1,1093 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "M9 Overview",
+    "version": "1.1.0",
+    "description": "与Overview第二阶段修复及2026-12-13本地实测接口一致。使用M1 HttpSession登录；不包含其他模块接口或登录凭据。服务前置URL在本地环境配置，包含/senzhi。 第三阶段补充无人机架次关联样本统计，保持原有接口路径。"
+  },
+  "tags": [
+    {
+      "name": "M9-Overview"
+    }
+  ],
+  "paths": {
+    "/api/admin/overview": {
+      "get": {
+        "operationId": "m9OverviewDashboard",
+        "summary": "超级管理员全局概览",
+        "description": "仅SUPER_ADMIN。全局物种目录为有效存量；单位或区域筛选按关联物种统计。样本按创建日期、观察按观察日期筛选；有效用户为全平台指标。任务等不按动植物分类变化。父区与子区地图数据可重叠，不应直接相加。",
+        "tags": [
+          "M9-Overview"
+        ],
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "开始日期，默认服务器当天往前29天。",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "description": "结束日期，含当天，默认服务器当天；开始不能晚于结束，间隔最多366天。",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bioType",
+            "in": "query",
+            "required": false,
+            "description": "分类；待鉴定仅纳入ALL。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ANIMAL",
+                "PLANT"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "description": "单位ID；不传表示不限单位。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "description": "作业区ID；父区包含直属分区。不传表示不限区域。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码；小于1时按1处理，超出总页数时取最后一页。",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "每页数量，最多100；小于1时使用公共默认20。",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          }
+        ],
+        "security": [
+          {
+            "M9OverviewSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/M9OverviewDashboard"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权限执行该操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/overview/filters": {
+      "get": {
+        "operationId": "m9OverviewFilters",
+        "summary": "单位与作业区筛选项",
+        "description": "单位列表始终返回有效单位；指定orgId仅过滤作业区列表。",
+        "tags": [
+          "M9-Overview"
+        ],
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "description": "单位ID；不传表示不限单位。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "M9OverviewSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/M9OverviewFilters"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权限执行该操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/overview/species/{speciesId}/samples": {
+      "get": {
+        "operationId": "m9OverviewSpeciesSamples",
+        "summary": "按物种查询样本明细",
+        "description": "仅SUPER_ADMIN。沿用日期、单位、区域及分类条件。speciesId=0表示待鉴定。返回文件元数据，实际文件访问由M1文件接口校验。",
+        "tags": [
+          "M9-Overview"
+        ],
+        "parameters": [
+          {
+            "name": "speciesId",
+            "in": "path",
+            "required": true,
+            "description": "物种ID，0为待鉴定。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "开始日期，默认服务器当天往前29天。",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "description": "结束日期，含当天，默认服务器当天；开始不能晚于结束，间隔最多366天。",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "bioType",
+            "in": "query",
+            "required": false,
+            "description": "分类；待鉴定仅纳入ALL。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ANIMAL",
+                "PLANT"
+              ],
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "description": "单位ID；不传表示不限单位。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "description": "作业区ID；父区包含直属分区。不传表示不限区域。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码；小于1时按1处理，超出总页数时取最后一页。",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "每页数量，最多100；小于1时使用公共默认20。",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "sampleType",
+            "in": "query",
+            "required": false,
+            "description": "样本类型，不传则不限。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IMAGE",
+                "AUDIO"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "M9OverviewSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/M9OverviewSamplePage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "无权限执行该操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "M9OverviewOrganization": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orgName": {
+            "type": "string"
+          }
+        }
+      },
+      "M9OverviewArea": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "areaName": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "adminRegion": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "M9OverviewFilters": {
+        "type": "object",
+        "properties": {
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewOrganization"
+            }
+          },
+          "workAreas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewArea"
+            }
+          }
+        }
+      },
+      "M9OverviewSummary": {
+        "type": "object",
+        "properties": {
+          "speciesTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "surveySiteTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plantSpecies": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workAreaTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "activeUserTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizationTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "taskTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidentifiedSampleTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "surveyLineTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "surveyPointTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "animalSpecies": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observationTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidentifiedObservationTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampleTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "droneSampleTotal": {
+            "type": "integer",
+            "format": "int64",
+            "description": "当前筛选范围内有效架次关联的去重样本数，是 sampleTotal 的子集"
+          }
+        }
+      },
+      "M9OverviewTaskStat": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "M9OverviewTrend": {
+        "type": "object",
+        "properties": {
+          "statDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "observationCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unidentifiedCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "M9OverviewSampleTypeStat": {
+        "type": "object",
+        "properties": {
+          "sampleCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampleType": {
+            "type": "string"
+          },
+          "unidentifiedCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "M9OverviewSpeciesStat": {
+        "type": "object",
+        "properties": {
+          "speciesId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "imageCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "audioCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sampleCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speciesName": {
+            "type": "string"
+          },
+          "bioType": {
+            "type": "string"
+          },
+          "droneSampleCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "该物种（含待鉴定分组）关联无人机架次的去重样本数"
+          }
+        }
+      },
+      "M9OverviewMapPoint": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "observationCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speciesCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "areaName": {
+            "type": "string",
+            "nullable": true
+          },
+          "adminRegion": {
+            "type": "string",
+            "nullable": true
+          },
+          "boundaryJson": {
+            "type": "string",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "M9OverviewObservation": {
+        "type": "object",
+        "properties": {
+          "observationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orgId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "areaId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speciesId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "habitat": {
+            "type": "string",
+            "nullable": true
+          },
+          "orgName": {
+            "type": "string",
+            "nullable": true
+          },
+          "tentativeSpecies": {
+            "type": "string",
+            "nullable": true
+          },
+          "observeAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "speciesName": {
+            "type": "string",
+            "nullable": true
+          },
+          "areaName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "M9OverviewSample": {
+        "type": "object",
+        "properties": {
+          "sampleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speciesId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "observationId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "collectedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "mediaCategory": {
+            "type": "string",
+            "nullable": true
+          },
+          "remark": {
+            "type": "string",
+            "nullable": true
+          },
+          "sampleType": {
+            "type": "string",
+            "nullable": true
+          },
+          "originalName": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "speciesName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceType": {
+            "type": "string",
+            "nullable": true
+          },
+          "accessScope": {
+            "type": "string",
+            "nullable": true
+          },
+          "droneLinked": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "description": "当前地理筛选范围内是否关联有效无人机架次：1是，0否"
+          }
+        }
+      },
+      "M9OverviewObservationPage": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewObservation"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "M9OverviewSamplePage": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewSample"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "M9OverviewDashboard": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "generatedAt": {
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/M9OverviewSummary"
+          },
+          "taskStatusStats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewTaskStat"
+            }
+          },
+          "observationTrend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewTrend"
+            }
+          },
+          "sampleTypeStats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewSampleTypeStat"
+            }
+          },
+          "speciesSampleStats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewSpeciesStat"
+            }
+          },
+          "mapPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M9OverviewMapPoint"
+            }
+          },
+          "details": {
+            "$ref": "#/components/schemas/M9OverviewObservationPage"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "M9OverviewSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "JSESSIONID",
+        "description": "M1登录后由服务器设置的会话Cookie；不在文档填写真实会话值。"
+      }
+    }
+  }
+}

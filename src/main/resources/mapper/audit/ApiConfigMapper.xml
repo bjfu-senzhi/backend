@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="edu.bjfu.senzhi.backend.module.audit.mapper.ApiConfigMapper">
+
+    <!-- Java 对象与数据库字段的对应关系 -->
+    <resultMap id="ApiConfigResultMap"
+               type="edu.bjfu.senzhi.backend.module.audit.entity.ApiConfig">
+
+        <id property="id" column="id"/>
+        <result property="hasApiKey" column="has_api_key"/>
+        <result property="apiName" column="api_name"/>
+        <result property="apiType" column="api_type"/>
+        <result property="apiUrl" column="api_url"/>
+        <result property="modelName" column="model_name"/>
+        <result property="apiKeyEncrypted" column="api_key_encrypted"/>
+        <result property="callMode" column="call_mode"/>
+        <result property="enabled" column="enabled"/>
+        <result property="timeoutMs" column="timeout_ms"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="isDeleted" column="is_deleted"/>
+
+    </resultMap>
+
+
+    <!-- 新增接口配置 -->
+    <insert id="insert"
+            parameterType="edu.bjfu.senzhi.backend.module.audit.entity.ApiConfig"
+            useGeneratedKeys="true"
+            keyProperty="id">
+
+        INSERT INTO sys_api_config
+        (
+            api_name,
+            api_type,
+            api_url,
+            model_name,
+            api_key_encrypted,
+            call_mode,
+            enabled,
+            timeout_ms,
+            updated_by
+        )
+        VALUES
+        (
+            #{apiName},
+            #{apiType},
+            #{apiUrl},
+            #{modelName},
+            #{apiKeyEncrypted},
+            #{callMode},
+            #{enabled},
+            #{timeoutMs},
+            #{updatedBy}
+        )
+
+    </insert>
+
+
+    <!-- 根据条件统计接口配置数量 -->
+    <select id="count" resultType="long">
+
+        SELECT COUNT(*)
+        FROM sys_api_config
+
+        <where>
+            is_deleted = 0
+
+            <if test="apiType != null and apiType != ''">
+                AND api_type = #{apiType}
+            </if>
+
+            <if test="enabled != null">
+                AND enabled = #{enabled}
+            </if>
+        </where>
+
+    </select>
+
+
+    <!-- 分页查询接口配置 -->
+    <select id="list" resultMap="ApiConfigResultMap">
+
+        SELECT
+            id,
+            api_name,
+            api_type,
+            api_url,
+            model_name,
+            CASE WHEN api_key_encrypted IS NULL OR api_key_encrypted = '' THEN 0 ELSE 1 END AS has_api_key,
+            call_mode,
+            enabled,
+            timeout_ms,
+            created_at,
+            updated_at,
+            updated_by,
+            is_deleted
+        FROM sys_api_config
+
+        <where>
+            is_deleted = 0
+
+            <if test="apiType != null and apiType != ''">
+                AND api_type = #{apiType}
+            </if>
+
+            <if test="enabled != null">
+                AND enabled = #{enabled}
+            </if>
+        </where>
+
+        ORDER BY updated_at DESC, id DESC
+        LIMIT #{size} OFFSET #{offset}
+
+    </select>
+
+
+    <!-- 根据编号查询接口配置 -->
+    <select id="findById" resultMap="ApiConfigResultMap">
+
+        SELECT
+            id,
+            api_name,
+            api_type,
+            api_url,
+            model_name,
+            api_key_encrypted,
+            CASE WHEN api_key_encrypted IS NULL OR api_key_encrypted = '' THEN 0 ELSE 1 END AS has_api_key,
+            call_mode,
+            enabled,
+            timeout_ms,
+            created_at,
+            updated_at,
+            updated_by,
+            is_deleted
+        FROM sys_api_config
+        WHERE id = #{id}
+          AND is_deleted = 0
+
+    </select>
+
+
+    <!-- 修改接口配置 -->
+    <update id="update"
+            parameterType="edu.bjfu.senzhi.backend.module.audit.entity.ApiConfig">
+
+        UPDATE sys_api_config
+
+        <set>
+
+            <if test="apiName != null and apiName != ''">
+                api_name = #{apiName},
+            </if>
+
+            <if test="apiType != null and apiType != ''">
+                api_type = #{apiType},
+            </if>
+
+            <if test="apiUrl != null">
+                api_url = #{apiUrl},
+            </if>
+
+            <if test="modelName != null">
+                model_name = #{modelName},
+            </if>
+
+            <if test="apiKeyEncrypted != null">
+                api_key_encrypted = NULLIF(#{apiKeyEncrypted}, ''),
+            </if>
+
+            <if test="callMode != null">
+                call_mode = #{callMode},
+            </if>
+
+            <if test="enabled != null">
+                enabled = #{enabled},
+            </if>
+
+            <if test="timeoutMs != null">
+                timeout_ms = #{timeoutMs},
+            </if>
+
+            <if test="updatedBy != null">
+                updated_by = #{updatedBy},
+            </if>
+
+            updated_at = NOW()
+
+        </set>
+
+        WHERE id = #{id}
+          AND is_deleted = 0
+
+    </update>
+
+
+    <!-- 逻辑删除接口配置 -->
+    <update id="delete">
+
+        UPDATE sys_api_config
+        SET
+            is_deleted = 1,
+            updated_by = #{updatedBy},
+            updated_at = NOW()
+        WHERE id = #{id}
+          AND is_deleted = 0
+
+    </update>
+
+</mapper>
