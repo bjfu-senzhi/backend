@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.bjfu.senzhi.backend.module.audit.mapper.OperationLogMapper">
+    <insert id="insert" parameterType="edu.bjfu.senzhi.backend.module.audit.entity.OperationLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_operation_log (biz_type, biz_id, user_id, role_code, source_org_id, target_org_id, operation, cross_org, result, success_count, fail_count, error_code, failure_details)
+        VALUES (#{bizType}, #{bizId}, #{userId}, #{roleCode}, #{sourceOrgId}, #{targetOrgId}, #{operation}, #{crossOrg}, #{result}, #{successCount}, #{failCount}, #{errorCode}, #{failureDetails})
+    </insert>
+    <sql id="conditions">
+        <where>
+            <if test="!q.includeArchived">AND is_deleted = 0</if>
+            <if test="q.userId != null">AND user_id = #{q.userId}</if>
+            <if test="q.bizType != null and q.bizType != ''">AND biz_type = #{q.bizType}</if>
+            <if test="q.bizId != null">AND biz_id = #{q.bizId}</if>
+            <if test="q.startTime != null">AND created_at &gt;= #{q.startTime}</if>
+            <if test="q.endTime != null">AND created_at &lt;= #{q.endTime}</if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM sys_operation_log <include refid="conditions"/>
+    </select>
+    <select id="list" resultType="edu.bjfu.senzhi.backend.module.audit.entity.OperationLog">
+        SELECT id, biz_type, biz_id, user_id, role_code, source_org_id, target_org_id, operation, cross_org, result, success_count, fail_count, error_code, failure_details, created_at, is_deleted, archived_by, archived_at FROM sys_operation_log <include refid="conditions"/>
+        ORDER BY created_at DESC, id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <select id="findById" resultType="edu.bjfu.senzhi.backend.module.audit.entity.OperationLog">
+        SELECT id, biz_type, biz_id, user_id, role_code, source_org_id, target_org_id, operation, cross_org, result, success_count, fail_count, error_code, failure_details, created_at, is_deleted, archived_by, archived_at FROM sys_operation_log WHERE id = #{id}
+    </select>
+    <update id="archive">
+        UPDATE sys_operation_log SET is_deleted = 1, archived_by = #{userId}, archived_at = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+</mapper>
