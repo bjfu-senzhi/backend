@@ -59,7 +59,7 @@
     flights AS (<include refid="sorties"/>), revisions AS (<include refid="acceptances"/>),
     links AS (<include refid="sampleLinks"/>),
     planned AS (
-      SELECT t.id taskId, j.* FROM tasks t JOIN JSON_TABLE(t.plan_json,'$.sites[*]' COLUMNS (
+      SELECT t.id taskId, j.* FROM tasks t JOIN JSON_TABLE(COALESCE(t.plan_json, JSON_OBJECT()),'$.sites[*]' COLUMNS (
         id BIGINT PATH '$.id', seqNo INT PATH '$.seqNo', name VARCHAR(100) PATH '$.name',
         lng DECIMAL(9,6) PATH '$.lng', lat DECIMAL(9,6) PATH '$.lat', requiredFlag INT PATH '$.required',
         radiusM DECIMAL(10,2) PATH '$.radiusM', minPhotos INT PATH '$.minPhotoCount')) j ON TRUE
